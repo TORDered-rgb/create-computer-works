@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:deploying",
+  "ingredients": [
+    {
+      "item": "computerworks:unfinished_package"
+    },
+    {
+      "tag": "computerworks:package_pins"
+    }
+  ],
+  "results": [
+    {
+      "id": "computerworks:unfinished_package"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/TORDered-rgb/create-computer-works/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+credits="Toko: idea, design, logo, testing. Modovich (AI assistant): code."
+logoFile="computerworks-logo.png"
+description='''
+Public alpha of computer engineering for Create.
+Draft a chip, compile the blueprint, and build DIP packages through a silicon chain:
+crush nether quartz, blast the dust, saw and polish wafers, expose a die, then package it.
+Chips run at 15 V (9-18 V). Reverse polarity burns them. Power Grid mounts a finished DIP on a circuit board.
+'''
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="create"
+type="optional"
+versionRange="${create_version_range}"
+ordering="AFTER"
+side="BOTH"
+reason="Survival chip production uses Create crushing wheels, saws, deployers, presses, and washing. Drafting still works without Create."
+
+[[dependencies.${mod_id}]]
+modId="powergrid"
+type="optional"
+versionRange="${powergrid_version_range}"
+ordering="AFTER"
+side="BOTH"
+reason="Optional. A compiled DIP chip mounts on a Power Grid circuit board. Drafting and compilation work without Power Grid."
+
+[[mixins]]
+config="computerworks.mixins.json"
+
+[[mixins]]
+config="computerworks.create.mixins.json"

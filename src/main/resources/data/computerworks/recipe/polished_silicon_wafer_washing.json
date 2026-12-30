@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:splashing",
+  "ingredients": [
+    {
+      "item": "computerworks:raw_silicon_wafer"
+    }
+  ],
+  "results": [
+    {
+      "id": "computerworks:polished_silicon_wafer"
+    }
+  ]
+}

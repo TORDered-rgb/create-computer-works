@@ -1,0 +1,19 @@
+Create: Computer Works
+Copyright (c) 2026 Toko
+
+This project is licensed under the MIT License. See LICENSE.
+
+Third-party notices
+-------------------
+
+NeoForge MDK template files
+The Gradle wrapper scripts, wrapper configuration, and the original project
+skeleton come from the NeoForge MDK. Those template files remain under the
+MIT License, Copyright (c) 2023 NeoForged project. See TEMPLATE_LICENSE.txt.
+
+Gradle Wrapper
+gradle/wrapper/gradle-wrapper.jar is distributed under the Apache License,
+Version 2.0. The license text is included in that jar as META-INF/LICENSE.
+
+This repository does not redistribute Minecraft, NeoForge, Create, or
+Create: Power Grid. Those are separate projects with their own licenses.

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:deploying",
+  "ingredients": [
+    {
+      "item": "computerworks:polished_silicon_wafer"
+    },
+    {
+      "item": "computerworks:chip_blueprint"
+    }
+  ],
+  "results": [
+    {
+      "id": "computerworks:polished_silicon_wafer"
+    }
+  ],
+  "keep_held_item": true
+}

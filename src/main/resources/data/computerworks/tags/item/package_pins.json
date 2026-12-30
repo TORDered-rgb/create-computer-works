@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "computerworks:package_pin",
+    {
+      "id": "powergrid:iron_wire",
+      "required": false
+    }
+  ]
+}

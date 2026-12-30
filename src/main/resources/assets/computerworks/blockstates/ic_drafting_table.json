@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "computerworks:block/ic_drafting_table" },
+    "facing=south": { "model": "computerworks:block/ic_drafting_table", "y": 180 },
+    "facing=west": { "model": "computerworks:block/ic_drafting_table", "y": 270 },
+    "facing=east": { "model": "computerworks:block/ic_drafting_table", "y": 90 }
+  }
+}

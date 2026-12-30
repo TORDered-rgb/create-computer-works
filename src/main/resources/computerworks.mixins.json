@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.computerworks.mixin",
+  "plugin": "com.computerworks.mixin.PowerGridMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "IncompleteCircuitItemMixin"
+  ],
+  "client": [
+    "CircuitDesignTableEditScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

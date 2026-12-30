@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.computerworks.mixin",
+  "plugin": "com.computerworks.mixin.CreateMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BeltDeployerCallbacksMixin",
+    "DeployerBlockEntityAccessor",
+    "SawBlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

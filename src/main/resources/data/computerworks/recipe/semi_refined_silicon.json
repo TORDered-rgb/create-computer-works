@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "item": "computerworks:technical_silicon"
+  },
+  "result": {
+    "id": "computerworks:semi_refined_silicon"
+  }
+}
