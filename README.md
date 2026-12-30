@@ -85,7 +85,7 @@ Report bugs on [GitHub Issues](https://github.com/TORDered-rgb/create-computer-w
 
 ## Credits
 
-Toko: idea, design, logo, testing. Modovich (AI assistant): code.
+Toko: idea, design, logo, testing, textures. Modovich (AI assistant): code.
 
 ## License
 

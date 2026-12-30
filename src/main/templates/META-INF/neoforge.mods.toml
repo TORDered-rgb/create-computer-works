@@ -8,7 +8,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
-credits="Toko: idea, design, logo, testing. Modovich (AI assistant): code."
+credits="Toko: idea, design, logo, testing, textures. Modovich (AI assistant): code."
 logoFile="computerworks-logo.png"
 description='''
 Public alpha of computer engineering for Create.

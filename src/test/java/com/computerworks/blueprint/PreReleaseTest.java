@@ -74,7 +74,7 @@ class PreReleaseTest {
 
         String toml = Files.readString(root.resolve("src/main/templates/META-INF/neoforge.mods.toml"));
         assertTrue(toml.contains("logoFile=\"computerworks-logo.png\""));
-        assertTrue(toml.contains("credits=\"Toko: idea, design, logo, testing. Modovich (AI assistant): code.\""));
+        assertTrue(toml.contains("credits=\"Toko: idea, design, logo, testing, textures. Modovich (AI assistant): code.\""));
         assertTrue(toml.contains("issueTrackerURL=\"https://github.com/TORDered-rgb/create-computer-works/issues\""));
         assertFalse(toml.toLowerCase().contains("temporary"));
         String properties = Files.readString(root.resolve("gradle.properties"));
@@ -88,7 +88,7 @@ class PreReleaseTest {
 
         String readme = Files.readString(root.resolve("README.md"));
         String readmeRu = Files.readString(root.resolve("README.ru.md"));
-        assertTrue(readme.contains("Toko: idea, design, logo, testing. Modovich (AI assistant): code."));
+        assertTrue(readme.contains("Toko: idea, design, logo, testing, textures. Modovich (AI assistant): code."));
         assertTrue(readme.contains("README.ru.md"));
         assertTrue(readme.contains("src/main/resources/computerworks-logo.png"));
         assertTrue(readme.contains("https://github.com/TORDered-rgb/create-computer-works/issues"));
