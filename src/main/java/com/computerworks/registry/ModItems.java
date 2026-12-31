@@ -27,6 +27,11 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.IC_DRAFTING_TABLE.get(), new Item.Properties())
     );
 
+    public static final DeferredHolder<Item, BlockItem> BREADBOARD = ITEMS.register(
+            "breadboard",
+            () -> new BlockItem(ModBlocks.BREADBOARD.get(), new Item.Properties())
+    );
+
     public static final DeferredHolder<Item, ChipBlueprintItem> CHIP_BLUEPRINT = ITEMS.register(
             "chip_blueprint",
             () -> new ChipBlueprintItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))

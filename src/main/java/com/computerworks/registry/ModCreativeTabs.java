@@ -18,6 +18,7 @@ public final class ModCreativeTabs {
             .icon(() -> new ItemStack(ModItems.IC_DRAFTING_TABLE.get()))
             .displayItems((parameters, output) -> {
                 output.accept(ModItems.IC_DRAFTING_TABLE.get());
+                output.accept(ModItems.BREADBOARD.get());
                 output.accept(ModItems.CHIP_BLUEPRINT.get());
                 output.accept(ModItems.SILICON_DUST.get());
                 output.accept(ModItems.TECHNICAL_SILICON.get());

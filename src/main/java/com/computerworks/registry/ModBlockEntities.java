@@ -1,6 +1,7 @@
 package com.computerworks.registry;
 
 import com.computerworks.ComputerWorks;
+import com.computerworks.blockentity.BreadboardBlockEntity;
 import com.computerworks.blockentity.IcDraftingTableBlockEntity;
 
 import net.minecraft.core.registries.Registries;
@@ -16,6 +17,12 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("ic_drafting_table", () -> BlockEntityType.Builder.of(
                     IcDraftingTableBlockEntity::new,
                     ModBlocks.IC_DRAFTING_TABLE.get()
+            ).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BreadboardBlockEntity>> BREADBOARD =
+            BLOCK_ENTITIES.register("breadboard", () -> BlockEntityType.Builder.of(
+                    BreadboardBlockEntity::new,
+                    ModBlocks.BREADBOARD.get()
             ).build(null));
 
     private ModBlockEntities() {

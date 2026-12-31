@@ -1,6 +1,7 @@
 package com.computerworks.client;
 
 import com.computerworks.ComputerWorks;
+import com.computerworks.network.BreadboardStatusPayload;
 import com.computerworks.network.CompileResultPayload;
 import com.computerworks.network.TemplateLibraryPayload;
 import com.computerworks.registry.ModItems;
@@ -26,7 +27,13 @@ public final class ComputerWorksClient {
                 screen.acceptCompile(payload);
             }
         };
+        BreadboardStatusPayload.CLIENT_HANDLER = payload -> {
+            if (Minecraft.getInstance().screen instanceof BreadboardScreen screen) {
+                screen.acceptStatus(payload.messageKey());
+            }
+        };
         event.register(ModMenus.IC_DRAFTING_TABLE.get(), IcDraftingTableScreen::new);
+        event.register(ModMenus.BREADBOARD.get(), BreadboardScreen::new);
     }
 
     @SubscribeEvent

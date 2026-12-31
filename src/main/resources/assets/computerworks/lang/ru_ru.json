@@ -2,6 +2,8 @@
   "itemGroup.computerworks": "Create: Computer Works",
   "block.computerworks.ic_drafting_table": "Стол проектирования ИС",
   "item.computerworks.ic_drafting_table": "Стол проектирования ИС",
+  "block.computerworks.breadboard": "Макетная плата",
+  "item.computerworks.breadboard": "Макетная плата",
   "item.computerworks.chip_blueprint": "Чертёж микросхемы",
   "item.computerworks.chip_blueprint.empty": "Пустой чертёж",
   "item.computerworks.chip_blueprint.hint": "Вставьте в стол проектирования ИС. Размер кристалла: 8, 16, 32, 64 или 128.",
@@ -219,5 +221,16 @@
   "message.computerworks.compile_ready": "Чертёж скомпилирован. Установщик может экспонировать им пластину.",
   "message.computerworks.compile_table_ok": "Скомпилирован DIP-%s. Чертёж готов для установщика.",
   "message.computerworks.compile_working": "Компиляция чертежа...",
-  "screen.computerworks.help.production": "Цепочка выживания: дробильные колёса делают кремниевую пыль из незерского кварца. Три плавки, распил слитка и 64 пластины. Полировка, кнопка «Скомпилировать» в столе проектирования, установщик сверху с этим скомпилированным чертежом открывает один кристалл, пила вырезает его, затем основание, по одному выводу на каждый вывод корпуса и крышка. Shift+ПКМ по чертежу в руке тоже компилирует. Колесо прокручивает эту справку."
+  "screen.computerworks.help.production": "Цепочка выживания: дробильные колёса делают кремниевую пыль из незерского кварца. Три плавки, распил слитка и 64 пластины. Полировка, кнопка «Скомпилировать» в столе проектирования, установщик сверху с этим скомпилированным чертежом открывает один кристалл, пила вырезает его, затем основание, по одному выводу на каждый вывод корпуса и крышка. Shift+ПКМ по чертежу в руке тоже компилирует. Колесо прокручивает эту справку.",
+  "screen.computerworks.breadboard.chip": "Чип",
+  "screen.computerworks.breadboard.jumper": "Перемычка",
+  "screen.computerworks.breadboard.eraser": "Стереть",
+  "screen.computerworks.breadboard.picker": "Скомпилированные чипы",
+  "screen.computerworks.breadboard.picker_empty": "В инвентаре нет скомпилированных чипов",
+  "message.computerworks.breadboard_need_chip": "В этом слоте нет микросхемы DIP",
+  "message.computerworks.breadboard_need_compiled": "Нужна скомпилированная микросхема DIP",
+  "message.computerworks.breadboard_no_fit": "Этот чип сюда не помещается",
+  "message.computerworks.breadboard_overlap": "Эти отверстия уже заняты",
+  "message.computerworks.breadboard_jumper": "Эту перемычку поставить нельзя",
+  "message.computerworks.breadboard_trench": "Нажмите отверстие ряда E или F, чтобы поставить чип"
 }

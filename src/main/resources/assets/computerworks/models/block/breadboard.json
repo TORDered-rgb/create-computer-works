@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "computerworks:block/breadboard_top",
+    "top": "computerworks:block/breadboard_top",
+    "side": "computerworks:block/breadboard_side",
+    "bottom": "computerworks:block/breadboard_bottom"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 2, 16],
+      "faces": {
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom" },
+        "north": { "texture": "#side", "uv": [0, 14, 16, 16] },
+        "south": { "texture": "#side", "uv": [0, 14, 16, 16] },
+        "west": { "texture": "#side", "uv": [0, 14, 16, 16] },
+        "east": { "texture": "#side", "uv": [0, 14, 16, 16] }
+      }
+    }
+  ]
+}

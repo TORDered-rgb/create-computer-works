@@ -1,6 +1,7 @@
 package com.computerworks.registry;
 
 import com.computerworks.ComputerWorks;
+import com.computerworks.block.BreadboardBlock;
 import com.computerworks.block.IcDraftingTableBlock;
 
 import net.minecraft.world.level.block.Block;
@@ -18,6 +19,15 @@ public final class ModBlocks {
             () -> new IcDraftingTableBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(2.5F)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion())
+    );
+
+    public static final DeferredHolder<Block, BreadboardBlock> BREADBOARD = BLOCKS.register(
+            "breadboard",
+            () -> new BreadboardBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_WHITE)
+                    .strength(0.8F)
                     .sound(SoundType.WOOD)
                     .noOcclusion())
     );

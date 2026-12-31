@@ -2,6 +2,8 @@
   "itemGroup.computerworks": "Create: Computer Works",
   "block.computerworks.ic_drafting_table": "IC Drafting Table",
   "item.computerworks.ic_drafting_table": "IC Drafting Table",
+  "block.computerworks.breadboard": "Breadboard",
+  "item.computerworks.breadboard": "Breadboard",
   "item.computerworks.chip_blueprint": "Chip Blueprint",
   "item.computerworks.chip_blueprint.empty": "Blank blueprint",
   "item.computerworks.chip_blueprint.hint": "Insert into an IC Drafting Table to draw a chip. Die sizes are 8, 16, 32, 64, and 128.",
@@ -219,5 +221,16 @@
   "message.computerworks.compile_ready": "Blueprint compiled. A deployer can expose a wafer with it.",
   "message.computerworks.compile_table_ok": "Compiled DIP-%s. The blueprint is ready for a deployer.",
   "message.computerworks.compile_working": "Compiling the blueprint...",
-  "screen.computerworks.help.production": "Survival chain: crushing wheels turn nether quartz into silicon dust. Blast it three times, saw the ingot, then saw 64 wafers. Polish, compile the blueprint with the Compile button in the drafting table, expose one die with a downward deployer holding that compiled blueprint, saw that die, then package it with a base, one pin per package pin, and a lid. Shift+right-click still compiles a held blueprint. Wheel scrolls this help."
+  "screen.computerworks.help.production": "Survival chain: crushing wheels turn nether quartz into silicon dust. Blast it three times, saw the ingot, then saw 64 wafers. Polish, compile the blueprint with the Compile button in the drafting table, expose one die with a downward deployer holding that compiled blueprint, saw that die, then package it with a base, one pin per package pin, and a lid. Shift+right-click still compiles a held blueprint. Wheel scrolls this help.",
+  "screen.computerworks.breadboard.chip": "Chip",
+  "screen.computerworks.breadboard.jumper": "Jumper",
+  "screen.computerworks.breadboard.eraser": "Erase",
+  "screen.computerworks.breadboard.picker": "Compiled chips",
+  "screen.computerworks.breadboard.picker_empty": "No compiled chips in inventory",
+  "message.computerworks.breadboard_need_chip": "That slot does not hold a DIP chip",
+  "message.computerworks.breadboard_need_compiled": "Insert a compiled DIP chip",
+  "message.computerworks.breadboard_no_fit": "That chip does not fit here",
+  "message.computerworks.breadboard_overlap": "Those holes are already occupied",
+  "message.computerworks.breadboard_jumper": "That jumper cannot be placed",
+  "message.computerworks.breadboard_trench": "Click a hole on row E or F to seat a chip"
 }

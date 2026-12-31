@@ -6,7 +6,7 @@
 
 Create: Computer Works is a Minecraft mod for drawing integrated circuits, compiling them into DIP chips, and using those chips on a Create: Power Grid circuit board.
 
-Version **0.1.2-alpha** is a public alpha. Features, recipes, and saved chip data may still change. This repository is the source tree. Download the packaged jar from [GitHub Releases](https://github.com/TORDered-rgb/create-computer-works/releases).
+Version **0.2.0-alpha-dev1** is a public alpha. Features, recipes, and saved chip data may still change. This repository is the source tree. Download the packaged jar from [GitHub Releases](https://github.com/TORDered-rgb/create-computer-works/releases).
 
 ## Screenshots
 
@@ -95,7 +95,7 @@ These keys apply while the drafting table is open and no text field is focused.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/computerworks-0.1.2-alpha.jar`.
+The mod jar is written to `build/libs/computerworks-0.2.0-alpha-dev1.jar`.
 
 ## Bug reports
 

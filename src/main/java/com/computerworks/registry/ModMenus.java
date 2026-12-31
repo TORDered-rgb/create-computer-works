@@ -1,6 +1,7 @@
 package com.computerworks.registry;
 
 import com.computerworks.ComputerWorks;
+import com.computerworks.menu.BreadboardMenu;
 import com.computerworks.menu.IcDraftingTableMenu;
 
 import net.minecraft.core.registries.Registries;
@@ -14,6 +15,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<IcDraftingTableMenu>> IC_DRAFTING_TABLE =
             MENUS.register("ic_drafting_table", () -> IMenuTypeExtension.create(IcDraftingTableMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<BreadboardMenu>> BREADBOARD =
+            MENUS.register("breadboard", () -> IMenuTypeExtension.create(BreadboardMenu::new));
 
     private ModMenus() {
     }

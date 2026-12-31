@@ -6,7 +6,7 @@
 
 Create: Computer Works — мод для Minecraft: на столе проектирования рисуют интегральную схему, компилируют её в микросхему DIP и ставят эту микросхему на плату Create: Power Grid.
 
-Версия **0.1.2-alpha** — публичная альфа. Возможности, рецепты и сохранённые данные микросхем ещё могут измениться. В этом репозитории лежит исходный код. Готовую сборку можно скачать в [релизах GitHub](https://github.com/TORDered-rgb/create-computer-works/releases).
+Версия **0.2.0-alpha-dev1** — публичная альфа. Возможности, рецепты и сохранённые данные микросхем ещё могут измениться. В этом репозитории лежит исходный код. Готовую сборку можно скачать в [релизах GitHub](https://github.com/TORDered-rgb/create-computer-works/releases).
 
 ## Скриншоты
 
@@ -95,7 +95,7 @@ Create и Create: Power Grid для черчения не обязательны
 ./gradlew build
 ```
 
-Готовый jar появляется в `build/libs/computerworks-0.1.2-alpha.jar`.
+Готовый jar появляется в `build/libs/computerworks-0.2.0-alpha-dev1.jar`.
 
 ## Сообщения об ошибках
 
