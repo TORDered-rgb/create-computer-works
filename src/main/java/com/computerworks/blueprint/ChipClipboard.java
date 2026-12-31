@@ -18,6 +18,7 @@ public final class ChipClipboard {
     private final boolean[][] metal;
     private final byte[][] metalEdges;
     private final List<Pin> pins;
+    private final List<PinMarker> markers;
 
     private ChipClipboard(int width, int height, int metalLayers) {
         this.width = width;
@@ -32,6 +33,7 @@ public final class ChipClipboard {
         metal = new boolean[metalLayers][cells];
         metalEdges = new byte[metalLayers][cells];
         pins = new ArrayList<>();
+        markers = new ArrayList<>();
     }
 
     public static ChipClipboard copy(ChipLayout layout, int x0, int y0, int x1, int y1) {
@@ -70,6 +72,10 @@ public final class ChipClipboard {
                 if (pin != null) {
                     clip.pins.add(new Pin(x - left, y - top, pin.index(), pin.name(), pin.type()));
                 }
+                PinMarker marker = layout.marker(x, y);
+                if (marker != null) {
+                    clip.markers.add(new PinMarker(x - left, y - top, marker.name()));
+                }
             }
         }
         return clip;
@@ -97,6 +103,9 @@ public final class ChipClipboard {
         for (Pin pin : pins) {
             rotated.pins.add(new Pin(height - 1 - pin.y(), pin.x(), pin.index(), pin.name(), pin.type()));
         }
+        for (PinMarker marker : markers) {
+            rotated.markers.add(new PinMarker(height - 1 - marker.y(), marker.x(), marker.name()));
+        }
         return rotated;
     }
 
@@ -109,13 +118,21 @@ public final class ChipClipboard {
     }
 
     public EditResult paste(ChipLayout layout, int originX, int originY) {
-        return paste(layout, originX, originY, true);
+        return paste(layout, originX, originY, true, false);
+    }
+
+    /**
+     * Library insert: a pin that lands on the die edge stays a real pin.
+     * A pin that lands inside the die becomes an informational marker.
+     */
+    public EditResult pasteLibrary(ChipLayout layout, int originX, int originY) {
+        return paste(layout, originX, originY, false, true);
     }
 
     /** Writes the selection at the origin. Template storage keeps pins even when they are not on the canvas border. */
     public ChipLayout stampLayout() {
         int size = stampSize();
-        EditResult result = paste(ChipLayout.empty(size), 0, 0, false);
+        EditResult result = paste(ChipLayout.empty(size), 0, 0, false, true);
         return result.applied() ? result.layout() : ChipLayout.empty(size);
     }
 
@@ -130,7 +147,7 @@ public final class ChipClipboard {
         return size;
     }
 
-    private EditResult paste(ChipLayout layout, int originX, int originY, boolean pinsMustBeBorder) {
+    private EditResult paste(ChipLayout layout, int originX, int originY, boolean pinsMustBeBorder, boolean interiorPinsBecomeMarkers) {
         ChipLayout copy = layout.copy();
         if (metalLayers > copy.metalLayers()) {
             copy.setMetalLayers(metalLayers);
@@ -158,6 +175,13 @@ public final class ChipClipboard {
             int ty = originY + pin.y();
             if (pinsMustBeBorder && !layout.isBorder(tx, ty)) {
                 return EditResult.rejected(layout, BlueprintMessages.PIN_BORDER);
+            }
+        }
+        for (PinMarker marker : markers) {
+            int tx = originX + marker.x();
+            int ty = originY + marker.y();
+            if (!layout.inBounds(tx, ty)) {
+                return EditResult.rejected(layout, BlueprintMessages.OUT_OF_BOUNDS);
             }
         }
         for (int y = 0; y < height; y++) {
@@ -207,7 +231,20 @@ public final class ChipClipboard {
         for (Pin pin : pins) {
             int tx = originX + pin.x();
             int ty = originY + pin.y();
-            copy.setPin(new Pin(tx, ty, copy.nextPinIndex(), pin.name(), pin.type()));
+            if (interiorPinsBecomeMarkers && !copy.isBorder(tx, ty)) {
+                copy.setMarker(new PinMarker(tx, ty, pin.name()));
+            } else {
+                copy.setPin(new Pin(tx, ty, copy.nextPinIndex(), pin.name(), pin.type()));
+            }
+        }
+        for (PinMarker marker : markers) {
+            int tx = originX + marker.x();
+            int ty = originY + marker.y();
+            if (copy.isBorder(tx, ty) && copy.pin(tx, ty) == null) {
+                copy.setPin(new Pin(tx, ty, copy.nextPinIndex(), marker.name(), PinType.INPUT));
+            } else {
+                copy.setMarker(new PinMarker(tx, ty, marker.name()));
+            }
         }
         return EditResult.changed(copy);
     }
@@ -218,8 +255,8 @@ public final class ChipClipboard {
         if (metalLayers > 1) {
             preview.setMetalLayers(metalLayers);
         }
-        paste(preview, 0, 0);
-        EditResult result = paste(ChipLayout.empty(size), 0, 0);
+        paste(preview, 0, 0, true, false);
+        EditResult result = paste(ChipLayout.empty(size), 0, 0, true, false);
         return result.applied() ? result.layout() : preview;
     }
 

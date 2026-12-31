@@ -25,6 +25,7 @@ public final class ChipLayout {
     public static final int[] DIE_SIZES = {8, 16, 32, 64, 128};
     public static final int MAX_METAL_LAYERS = 8;
     static final int MAGIC_V6 = 0x43574C36;
+    static final int MAGIC_V7 = 0x43574C37;
     static final int MAGIC_V1 = 0x43574C31;
     static final int MAGIC_V2 = 0x43574C32;
     static final int MAGIC_V3 = 0x43574C33;
@@ -56,6 +57,7 @@ public final class ChipLayout {
     private final byte[][] metal;
     private final byte[][] metalEdges;
     private final Pin[] pins;
+    private final PinMarker[] markers;
     private int metalLayers = 1;
     private TruthTable truthTable = TruthTable.empty();
     private DipPinMap dipPinMap = DipPinMap.empty();
@@ -79,6 +81,7 @@ public final class ChipLayout {
         this.metal = new byte[MAX_METAL_LAYERS][cells];
         this.metalEdges = new byte[MAX_METAL_LAYERS][cells];
         this.pins = new Pin[cells];
+        this.markers = new PinMarker[cells];
     }
 
     public static ChipLayout empty() {
@@ -155,6 +158,7 @@ public final class ChipLayout {
             System.arraycopy(metalEdges[layer], 0, copy.metalEdges[layer], 0, cells);
         }
         System.arraycopy(pins, 0, copy.pins, 0, cells);
+        System.arraycopy(markers, 0, copy.markers, 0, cells);
         copy.metalLayers = metalLayers;
         copy.truthTable = truthTable.copy();
         copy.dipPinMap = dipPinMap;
@@ -176,7 +180,7 @@ public final class ChipLayout {
                 Pin pin = pin(x, y);
                 boolean outside = x >= newSize || y >= newSize;
                 if (pin == null) {
-                    if (outside && hasDrawing(x, y)) {
+                    if (outside && (hasDrawing(x, y) || marker(x, y) != null)) {
                         return true;
                     }
                     continue;
@@ -273,6 +277,11 @@ public final class ChipLayout {
                 continue;
             }
             next.pins[moved[0] + moved[1] * newSize] = new Pin(moved[0], moved[1], pin.index(), pin.name(), pin.type());
+        }
+        for (PinMarker marker : markers()) {
+            if (marker.x() < newSize && marker.y() < newSize) {
+                next.markers[marker.x() + marker.y() * newSize] = marker;
+            }
         }
         next.extendMovedPins(this, newSize);
         next.normalizeAllEdges();
@@ -593,15 +602,48 @@ public final class ChipLayout {
             throw new IllegalArgumentException("pins belong on the canvas border");
         }
         pins[index(pin.x(), pin.y())] = pin;
+        markers[index(pin.x(), pin.y())] = null;
     }
 
     public void clearPin(int x, int y) {
         pins[index(x, y)] = null;
     }
 
+    public PinMarker marker(int x, int y) {
+        return markers[index(x, y)];
+    }
+
+    public void setMarker(PinMarker marker) {
+        Objects.requireNonNull(marker, "marker");
+        if (!inBounds(marker.x(), marker.y())) {
+            throw new IllegalArgumentException("marker out of bounds");
+        }
+        if (pins[index(marker.x(), marker.y())] != null) {
+            return;
+        }
+        markers[index(marker.x(), marker.y())] = marker;
+    }
+
+    public void clearMarker(int x, int y) {
+        markers[index(x, y)] = null;
+    }
+
+    public List<PinMarker> markers() {
+        List<PinMarker> list = new ArrayList<>();
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                PinMarker marker = markers[index(x, y)];
+                if (marker != null) {
+                    list.add(marker);
+                }
+            }
+        }
+        return List.copyOf(list);
+    }
+
     /** True when the canvas holds a drawing, a pin, or a truth-table row. A blank die is not a design. */
     public boolean hasDesign() {
-        if (!pins().isEmpty() || !truthTable.isEmpty()) {
+        if (!pins().isEmpty() || !markers().isEmpty() || !truthTable.isEmpty()) {
             return true;
         }
         for (int i = 0; i < cells; i++) {
@@ -668,7 +710,7 @@ public final class ChipLayout {
 
     public boolean isEmpty(int x, int y) {
         int i = index(x, y);
-        if (diffusion[i] != 0 || flags[i] != 0 || polyEdges[i] != 0 || viaMask[i] != 0 || pins[i] != null) {
+        if (diffusion[i] != 0 || flags[i] != 0 || polyEdges[i] != 0 || viaMask[i] != 0 || pins[i] != null || markers[i] != null) {
             return false;
         }
         for (int layer = 0; layer < metalLayers; layer++) {
@@ -690,6 +732,7 @@ public final class ChipLayout {
         flags[i] = 0;
         viaMask[i] = 0;
         pins[i] = null;
+        markers[i] = null;
     }
 
     public void clear() {
@@ -702,6 +745,7 @@ public final class ChipLayout {
             Arrays.fill(metalEdges[layer], (byte) 0);
         }
         Arrays.fill(pins, null);
+        Arrays.fill(markers, null);
         metalLayers = 1;
         truthTable = TruthTable.empty();
         dipPinMap = DipPinMap.empty();
@@ -718,7 +762,7 @@ public final class ChipLayout {
             byte[] packed = deflate(plain);
             ByteArrayOutputStream raw = new ByteArrayOutputStream(packed.length + 16);
             DataOutputStream header = new DataOutputStream(raw);
-            header.writeInt(MAGIC_V6);
+            header.writeInt(markers().isEmpty() ? MAGIC_V6 : MAGIC_V7);
             header.writeByte(size);
             header.writeByte(metalLayers);
             header.writeInt(plain.length);
@@ -754,6 +798,15 @@ public final class ChipLayout {
         writeTruth(out, truthTable);
         writeDipMap(out, dipPinMap);
         out.writeByte(packagePins);
+        List<PinMarker> markerList = markers();
+        if (!markerList.isEmpty()) {
+            out.writeShort(markerList.size());
+            for (PinMarker marker : markerList) {
+                out.writeByte(marker.x());
+                out.writeByte(marker.y());
+                out.writeUTF(marker.name());
+            }
+        }
     }
 
     public static ChipLayout fromBytes(byte[] data) {
@@ -761,6 +814,9 @@ public final class ChipLayout {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
             int magic = in.readInt();
+            if (magic == MAGIC_V7) {
+                return readV7(in);
+            }
             if (magic == MAGIC_V6) {
                 return readV6(in);
             }
@@ -805,7 +861,7 @@ public final class ChipLayout {
         }
         if (!Arrays.equals(diffusion, other.diffusion) || !Arrays.equals(flags, other.flags)
                 || !Arrays.equals(polyEdges, other.polyEdges) || !Arrays.equals(viaMask, other.viaMask)
-                || !Arrays.equals(pins, other.pins)) {
+                || !Arrays.equals(pins, other.pins) || !Arrays.equals(markers, other.markers)) {
             return false;
         }
         for (int layer = 0; layer < metalLayers; layer++) {
@@ -828,7 +884,15 @@ public final class ChipLayout {
         return result;
     }
 
+    private static ChipLayout readV7(DataInputStream in) throws IOException {
+        return readCompressed(in, true);
+    }
+
     private static ChipLayout readV6(DataInputStream in) throws IOException {
+        return readCompressed(in, false);
+    }
+
+    private static ChipLayout readCompressed(DataInputStream in, boolean markers) throws IOException {
         int size = in.readUnsignedByte();
         int layers = in.readUnsignedByte();
         int plainLength = in.readInt();
@@ -852,11 +916,30 @@ public final class ChipLayout {
         layout.truthTable = readTruth(body);
         layout.dipPinMap = readDipMap(body);
         layout.packagePins = body.readUnsignedByte();
+        if (markers) {
+            readMarkers(body, layout);
+        }
         if (body.read() != -1) {
             throw new IllegalArgumentException("trailing blueprint bytes");
         }
         layout.normalizeAllEdges();
         return layout;
+    }
+
+    private static void readMarkers(DataInputStream in, ChipLayout layout) throws IOException {
+        int count = in.readUnsignedShort();
+        if (count > layout.cells) {
+            throw new IllegalArgumentException("too many markers");
+        }
+        for (int n = 0; n < count; n++) {
+            int x = in.readUnsignedByte();
+            int y = in.readUnsignedByte();
+            String name = in.readUTF();
+            if (!layout.inBounds(x, y) || name.length() > 32 || layout.markers[x + y * layout.size] != null || layout.pins[x + y * layout.size] != null) {
+                throw new IllegalArgumentException("bad marker");
+            }
+            layout.markers[x + y * layout.size] = new PinMarker(x, y, name);
+        }
     }
 
     private static void readCells(DataInputStream in, ChipLayout layout) throws IOException {

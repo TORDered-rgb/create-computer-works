@@ -9,6 +9,7 @@ public final class CanvasView {
     public static final int VIEWPORT = 224;
     public static final double MAX_CELL = 16.0;
 
+    private int viewport = VIEWPORT;
     private int dieSize = 32;
     private double cellSize = VIEWPORT / 32.0;
     private double originX;
@@ -16,6 +17,15 @@ public final class CanvasView {
 
     public CanvasView() {
         fit(32);
+    }
+
+    public int viewport() {
+        return viewport;
+    }
+
+    public void setViewport(int viewport) {
+        this.viewport = Math.max(32, viewport);
+        fit(dieSize);
     }
 
     public int dieSize() {
@@ -35,7 +45,7 @@ public final class CanvasView {
     }
 
     public double fitCellSize() {
-        return VIEWPORT / (double) dieSize;
+        return viewport / (double) dieSize;
     }
 
     /** Fit the whole die in the viewport, anchored at the top-left. */
@@ -87,19 +97,19 @@ public final class CanvasView {
     }
 
     public int visibleMax(double origin) {
-        int cell = (int) Math.ceil((VIEWPORT - origin) / cellSize) + 1;
+        int cell = (int) Math.ceil((viewport - origin) / cellSize) + 1;
         return Math.min(dieSize - 1, cell);
     }
 
     private void clampPan() {
         double drawn = dieSize * cellSize;
-        if (drawn <= VIEWPORT + 0.01) {
+        if (drawn <= viewport + 0.01) {
             originX = 0;
             originY = 0;
             return;
         }
-        originX = clamp(originX, VIEWPORT - drawn, 0);
-        originY = clamp(originY, VIEWPORT - drawn, 0);
+        originX = clamp(originX, viewport - drawn, 0);
+        originY = clamp(originY, viewport - drawn, 0);
     }
 
     private static double clamp(double value, double min, double max) {

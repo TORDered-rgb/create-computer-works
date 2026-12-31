@@ -236,6 +236,10 @@ public final class ChipEditor {
             copy.clearPin(x, y);
             return EditResult.changed(copy);
         }
+        if (copy.marker(x, y) != null) {
+            copy.clearMarker(x, y);
+            return EditResult.changed(copy);
+        }
         return EditResult.unchanged(layout);
     }
 

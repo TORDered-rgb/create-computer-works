@@ -58,6 +58,7 @@ public class ComputerWorks {
         registrar.playToServer(com.computerworks.network.UploadChunkPayload.TYPE, com.computerworks.network.UploadChunkPayload.STREAM_CODEC, com.computerworks.network.UploadChunkPayload::handle);
         registrar.playToServer(TemplateActionPayload.TYPE, TemplateActionPayload.STREAM_CODEC, TemplateActionPayload::handle);
         registrar.playToServer(com.computerworks.network.CompileBlueprintPayload.TYPE, com.computerworks.network.CompileBlueprintPayload.STREAM_CODEC, com.computerworks.network.CompileBlueprintPayload::handle);
+        registrar.playToServer(com.computerworks.network.BlueprintSlotPayload.TYPE, com.computerworks.network.BlueprintSlotPayload.STREAM_CODEC, com.computerworks.network.BlueprintSlotPayload::handle);
         registrar.playToClient(TemplateLibraryPayload.TYPE, TemplateLibraryPayload.STREAM_CODEC, TemplateLibraryPayload::handle);
         registrar.playToClient(com.computerworks.network.CompileResultPayload.TYPE, com.computerworks.network.CompileResultPayload.STREAM_CODEC, com.computerworks.network.CompileResultPayload::handle);
     }

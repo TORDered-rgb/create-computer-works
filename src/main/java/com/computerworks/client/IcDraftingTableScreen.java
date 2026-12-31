@@ -33,6 +33,7 @@ import com.computerworks.blueprint.LogicState;
 import com.computerworks.blueprint.MosfetGeometry;
 import com.computerworks.blueprint.MosfetType;
 import com.computerworks.blueprint.Pin;
+import com.computerworks.blueprint.PinMarker;
 import com.computerworks.blueprint.PinType;
 import com.computerworks.blueprint.Point;
 import com.computerworks.blueprint.Rotation;
@@ -42,6 +43,7 @@ import com.computerworks.blueprint.TruthSymbol;
 import com.computerworks.blueprint.TruthTable;
 import com.computerworks.component.ChipBlueprintComponent;
 import com.computerworks.menu.IcDraftingTableMenu;
+import com.computerworks.network.BlueprintSlotPayload;
 import com.computerworks.network.CompileBlueprintPayload;
 import com.computerworks.network.CompileResultPayload;
 import com.computerworks.network.TemplateActionPayload;
@@ -67,6 +69,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private static final int POLY_COLOR = 0xFFD08030;
     private static final int VIA_COLOR = 0xFFFFF2B0;
     private static final int PIN_COLOR = 0xFFFFC857;
+    private static final int MARKER_COLOR = 0xFFFFFFFF;
     private static final int[] METAL_COLORS = {
             0xFF4C8DFF, 0xFF3DDCFF, 0xFF2BB8A0, 0xFFE0A030,
             0xFFE07A30, 0xFFE070C0, 0xFF9A70E0, 0xFFB0C4FF
@@ -95,6 +98,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private final List<Button> metalButtons = new ArrayList<>();
     private final List<Button> dieButtons = new ArrayList<>();
     private final CanvasView view = new CanvasView();
+    private DraftingTableLayout.Metrics metrics = DraftingTableLayout.fit(1920, 1080);
 
     private EditBox titleBox;
     private EditBox pinBox;
@@ -125,6 +129,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private final BlueprintSync sync = new BlueprintSync();
     private String committedName = "";
     private Tool tool = Tool.NMOS;
+    private boolean libraryPaste;
     private Rotation rotation = Rotation.HORIZONTAL;
     private PinType pinType = PinType.INPUT;
     private int activeMetal;
@@ -140,6 +145,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private boolean testMode;
     private boolean helpOpen;
     private boolean libraryOpen;
+    private boolean pickerOpen;
     private boolean templateDialog;
     private boolean truthOpen;
     private boolean dipOpen;
@@ -181,8 +187,6 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         super(menu, inventory, title);
         this.imageWidth = IcDraftingTableMenu.IMAGE_WIDTH;
         this.imageHeight = IcDraftingTableMenu.IMAGE_HEIGHT;
-        this.inventoryLabelX = IcDraftingTableMenu.INV_LEFT;
-        this.inventoryLabelY = IcDraftingTableMenu.INV_TOP - 12;
         this.titleLabelX = 8;
         this.titleLabelY = 4;
         for (int i = 0; i < showMetal.length; i++) {
@@ -192,28 +196,35 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
 
     @Override
     protected void init() {
+        metrics = DraftingTableLayout.fit(width, height);
+        imageWidth = metrics.imageWidth();
+        imageHeight = metrics.imageHeight();
+        view.setViewport(metrics.canvas());
         super.init();
+        leftPos = (width - imageWidth) / 2;
+        topPos = metrics.top();
         metalButtons.clear();
         dieButtons.clear();
-        int panel = leftPos + 246;
-        titleBox = field(panel, topPos + 16, 136, "screen.computerworks.title_label", BlueprintText.NAME_LIMIT);
+        int panel = leftPos + metrics.panelX();
+        titleBox = field(panel, topPos + metrics.titleBoxY(), 136, "screen.computerworks.title_label", BlueprintText.NAME_LIMIT);
         titleBox.setHint(Component.translatable("screen.computerworks.untitled"));
         titleBox.setValue(committedName);
         addRenderableWidget(titleBox);
 
-        int y = topPos + 34;
+        int y = topPos + metrics.toolY();
+        int row = metrics.row();
         addTool(Tool.NMOS, "screen.computerworks.tool.nmos", "screen.computerworks.tip.nmos", panel, y, 44);
         addTool(Tool.PMOS, "screen.computerworks.tool.pmos", "screen.computerworks.tip.pmos", panel + 46, y, 44);
         rotationButton = addButton(rotationLabel(), "screen.computerworks.tip.rotate", panel + 92, y, 44, button -> toggleRotation());
-        y += 18;
+        y += row;
         addTool(Tool.CONDUCTOR, "screen.computerworks.tool.conductor", "screen.computerworks.tip.conductor", panel, y, 44);
         addTool(Tool.POLY, "screen.computerworks.tool.poly", "screen.computerworks.tip.poly", panel + 46, y, 44);
         addTool(Tool.VIA, "screen.computerworks.tool.via", "screen.computerworks.tip.via", panel + 92, y, 44);
-        y += 18;
+        y += row;
         addTool(Tool.PIN, "screen.computerworks.tool.pin", "screen.computerworks.tip.pin", panel, y, 44);
         addTool(Tool.ERASER, "screen.computerworks.tool.eraser", "screen.computerworks.tip.eraser", panel + 46, y, 44);
         addTool(Tool.SELECT, "screen.computerworks.tool.select", "screen.computerworks.tip.select", panel + 92, y, 44);
-        y += 18;
+        y += row;
         testButton = addButton(Component.translatable("screen.computerworks.test"), "screen.computerworks.tip.test", panel, y, 44, button -> toggleTest());
         stepButton = addButton(Component.translatable("screen.computerworks.step"), "screen.computerworks.tip.step", panel + 46, y, 44, button -> stepTest());
         helpButton = addButton(Component.translatable("screen.computerworks.help"), "screen.computerworks.tip.help", panel + 92, y, 44, button -> {
@@ -222,11 +233,11 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             helpOpen = open;
             helpScroll = 0;
         });
-        y += 18;
+        y += row;
         undoButton = addButton(Component.translatable("screen.computerworks.undo"), "screen.computerworks.tip.undo", panel, y, 44, button -> undo());
         redoButton = addButton(Component.translatable("screen.computerworks.redo"), "screen.computerworks.tip.redo", panel + 46, y, 44, button -> redo());
         clearButton = addButton(Component.translatable("screen.computerworks.clear"), "screen.computerworks.tip.clear", panel + 92, y, 44, button -> clear());
-        y += 18;
+        y += row;
         diffusionToggle = addButton(layerLabel("screen.computerworks.layer.diffusion", showDiffusion), "screen.computerworks.tip.layer_diffusion", panel, y, 22, button -> {
             showDiffusion = !showDiffusion;
             refreshLayers();
@@ -245,7 +256,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         });
         addButton(Component.translatable("screen.computerworks.layer.add"), "screen.computerworks.tip.layer_add", panel + 98, y, 18, button -> addLayer());
         addButton(Component.translatable("screen.computerworks.layer.remove"), "screen.computerworks.tip.layer_remove", panel + 117, y, 19, button -> removeLayer());
-        y += 18;
+        y += row;
         int layers = Math.max(1, layout.metalLayers());
         builtLayers = layers;
         int metalWidth = Math.max(14, 136 / layers);
@@ -259,12 +270,12 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             });
             metalButtons.add(button);
         }
-        y += 18;
-        pinBox = field(panel, topPos + 160, 88, "screen.computerworks.pin_label", BlueprintText.PIN_NAME_LIMIT);
+        y += row;
+        pinBox = field(panel, topPos + metrics.pinY(), 88, "screen.computerworks.pin_label", BlueprintText.PIN_NAME_LIMIT);
         pinBox.setHint(Component.literal("P1"));
         addRenderableWidget(pinBox);
-        pinTypeButton = addButton(pinTypeLabel(), "screen.computerworks.tip.pin_type", panel + 90, topPos + 160, 46, button -> cyclePinType());
-        y = topPos + 178;
+        pinTypeButton = addButton(pinTypeLabel(), "screen.computerworks.tip.pin_type", panel + 90, topPos + metrics.pinY(), 46, button -> cyclePinType());
+        y = topPos + metrics.libraryY();
         libraryButton = addButton(Component.translatable("screen.computerworks.library"), "screen.computerworks.tip.library", panel, y, 32, button -> {
             boolean open = !libraryOpen;
             closeOverlays();
@@ -273,7 +284,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         saveTemplateButton = addButton(Component.translatable("screen.computerworks.save_template"), "screen.computerworks.tip.save_template", panel + 34, y, 34, button -> openTemplateDialog());
         autotestButton = addButton(Component.translatable("screen.computerworks.autotest"), "screen.computerworks.tip.autotest", panel + 70, y, 32, button -> runBlueprintAutotest());
         truthButton = addButton(Component.translatable("screen.computerworks.truth"), "screen.computerworks.tip.truth", panel + 104, y, 32, button -> openTruth());
-        dipButton = addButton(Component.translatable("screen.computerworks.dip"), "screen.computerworks.tip.dip", panel, topPos + 196, 40, button -> {
+        dipButton = addButton(Component.translatable("screen.computerworks.dip"), "screen.computerworks.tip.dip", panel, topPos + metrics.dipY(), 40, button -> {
             boolean open = !dipOpen;
             closeOverlays();
             dipOpen = open;
@@ -286,18 +297,18 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 Component.translatable("screen.computerworks.compile"),
                 "screen.computerworks.tip.compile",
                 leftPos + IcDraftingTableMenu.COMPILE_X,
-                topPos + IcDraftingTableMenu.COMPILE_Y,
+                topPos + metrics.dipY(),
                 IcDraftingTableMenu.COMPILE_WIDTH,
                 button -> compileInTable()
         );
         int dieX = panel;
         for (int size : ChipLayout.DIE_SIZES) {
             int chosen = size;
-            Button button = addButton(Component.literal(Integer.toString(size)), "screen.computerworks.tip.die", dieX, topPos + 214, 22, pressed -> chooseDie(chosen));
+            Button button = addButton(Component.literal(Integer.toString(size)), "screen.computerworks.tip.die", dieX, topPos + metrics.dieY(), 22, pressed -> chooseDie(chosen));
             dieButtons.add(button);
             dieX += 23;
         }
-        addButton(Component.literal("1:1"), "screen.computerworks.tip.fit", panel + 115, topPos + 214, 21, pressed -> view.fit(layout.size()));
+        addButton(Component.literal("1:1"), "screen.computerworks.tip.fit", panel + 115, topPos + metrics.dieY(), 21, pressed -> view.fit(layout.size()));
 
         templateNameBox = field(leftPos + 28, topPos + 48, 160, "screen.computerworks.template_name", BlueprintText.NAME_LIMIT);
         templateDescBox = field(leftPos + 28, topPos + 78, 160, "screen.computerworks.template_desc", 160);
@@ -324,11 +335,12 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
 
     private void addTool(Tool value, String key, String tip, int x, int y, int width) {
         Button button = addButton(Component.translatable(key), tip, x, y, width, pressed -> {
-            if (testMode) {
+            if (testMode || !editable) {
                 return;
             }
-            tool = value;
+            tool = tool == value ? null : value;
             pasting = false;
+            libraryPaste = false;
             refreshTools();
         });
         toolButtons.put(value, button);
@@ -373,6 +385,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             drawHelp(graphics);
         } else if (libraryOpen) {
             drawLibrary(graphics, mouseX, mouseY);
+        } else if (pickerOpen) {
+            drawPicker(graphics, mouseX, mouseY);
         } else if (templateDialog) {
             drawTemplateDialog(graphics);
         } else if (truthOpen) {
@@ -388,11 +402,11 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF24180F);
         graphics.fill(leftPos + 2, topPos + 2, leftPos + imageWidth - 2, topPos + imageHeight - 2, 0xFF3C2C1E);
-        graphics.fill(leftPos + 242, topPos + 14, leftPos + imageWidth - 6, topPos + IcDraftingTableMenu.CANVAS_Y + IcDraftingTableMenu.CANVAS, 0xFF2A2118);
+        graphics.fill(leftPos + 242, topPos + metrics.panelTop(), leftPos + imageWidth - 6, topPos + metrics.panelBottom(), 0xFF2A2118);
 
         int canvasX = leftPos + IcDraftingTableMenu.CANVAS_X;
         int canvasY = topPos + IcDraftingTableMenu.CANVAS_Y;
-        int canvas = IcDraftingTableMenu.CANVAS;
+        int canvas = metrics.canvas();
         graphics.fill(canvasX - 2, canvasY - 2, canvasX + canvas + 2, canvasY + canvas + 2, 0xFF8C7340);
         graphics.fill(canvasX, canvasY, canvasX + canvas, canvasY + canvas, 0xFF1E2C34);
 
@@ -418,29 +432,30 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             drawGhost(graphics, mouseX, mouseY);
         }
         graphics.disableScissor();
-        for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
-            var slot = menu.slots.get(slotIndex);
-            graphics.blitSprite(SLOT_SPRITE, leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18);
+        graphics.blitSprite(SLOT_SPRITE, leftPos + metrics.slotX() - 1, topPos + metrics.slotY() - 1, 18, 18);
+        ItemStack slotted = menu.blueprintStack();
+        if (!slotted.isEmpty()) {
+            graphics.renderItem(slotted, leftPos + metrics.slotX(), topPos + metrics.slotY());
+            graphics.renderItemDecorations(font, slotted, leftPos + metrics.slotX(), topPos + metrics.slotY());
         }
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFE8D7B0, false);
-        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFD0C4AE, false);
         graphics.drawString(font, Component.translatable("screen.computerworks.title_label"), 246, 4, 0xFFD0C4AE, false);
-        graphics.drawString(font, Component.translatable("screen.computerworks.blueprint_slot"), IcDraftingTableMenu.SLOT_X + 22, IcDraftingTableMenu.SLOT_Y + 5, 0xFFD0C4AE, false);
+        graphics.drawString(font, Component.translatable("screen.computerworks.blueprint_slot"), metrics.slotX() + 22, metrics.slotY() + 5, 0xFFD0C4AE, false);
         graphics.drawString(font, Component.translatable(
                 "screen.computerworks.stats",
                 stats.nmosCount(),
                 stats.pmosCount(),
                 stats.pinCount(),
                 stats.netCount()
-        ), 8, 244, 0xFFE7E0D0, false);
-        graphics.drawString(font, statusLine(), 8, 255, statusColor(), false);
+        ), 8, metrics.statsY(), 0xFFE7E0D0, false);
+        graphics.drawString(font, statusLine(), 8, metrics.statusY(), statusColor(), false);
         Point hover = cellAt(mouseX, mouseY);
         if (hover != null && !overlayOpen()) {
-            graphics.drawString(font, cellSummary(hover.x(), hover.y()), 8, 232, 0xFFC8BBA4, false);
+            graphics.drawString(font, cellSummary(hover.x(), hover.y()), 8, metrics.hoverY(), 0xFFC8BBA4, false);
         }
     }
 
@@ -456,6 +471,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 handlePinDialogClick(mouseX, mouseY);
             } else if (libraryOpen) {
                 handleLibraryClick(mouseX, mouseY);
+            } else if (pickerOpen) {
+                handlePickerClick(mouseX, mouseY);
             } else if (templateDialog) {
                 handleTemplateClick(mouseX, mouseY);
             } else if (truthOpen) {
@@ -463,6 +480,11 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             } else if (dipOpen) {
                 handleDipClick(mouseX, mouseY);
             }
+            return true;
+        }
+        if (overBlueprintSlot(mouseX, mouseY) && button == 0) {
+            closeOverlays();
+            pickerOpen = true;
             return true;
         }
         boolean widget = getChildAt(mouseX, mouseY).isPresent();
@@ -491,6 +513,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         }
         if (pasting && button == 0) {
             placePaste(cell.x(), cell.y());
+            return true;
+        }
+        if (tool == null) {
             return true;
         }
         commitName();
@@ -527,6 +552,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         if (tool == Tool.SELECT && paintButton == 0) {
             selX1 = cell.x();
             selY1 = cell.y();
+            return true;
+        }
+        if (tool == null) {
             return true;
         }
         boolean erase = paintButton == 1 || tool == Tool.ERASER;
@@ -579,6 +607,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             view.zoomAt(mouseX - (leftPos + IcDraftingTableMenu.CANVAS_X), mouseY - (topPos + IcDraftingTableMenu.CANVAS_Y), scrollY);
             return true;
         }
+        if (pickerOpen) {
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -591,6 +622,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             }
             if (pasting) {
                 pasting = false;
+                libraryPaste = false;
                 return true;
             }
             if (focusedBox() != null) {
@@ -682,6 +714,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     }
 
     private void applyAt(int x, int y, int button) {
+        if (tool == null) {
+            return;
+        }
         boolean erase = button == 1 || tool == Tool.ERASER;
         if (!erase && !tool.drags() && stamped) {
             return;
@@ -730,10 +765,25 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         ItemStack stack = menu.blueprintStack();
         boolean present = !stack.isEmpty() && stack.is(ModItems.CHIP_BLUEPRINT.get());
         if (!present) {
-            if (editable) {
+            if (editable || layout.hasDesign() || !committedName.isEmpty() || tool != null) {
                 editable = false;
                 testMode = false;
+                tool = null;
+                pasting = false;
+                libraryPaste = false;
+                painting = false;
+                layout = ChipLayout.empty();
+                stats = ChipNetlistAnalyzer.analyze(layout);
+                committedName = "";
+                sync.acceptSlot("", layout.toBytes());
+                undo.clear();
+                redo.clear();
+                clearSelection();
+                if (titleBox != null && !titleBox.isFocused()) {
+                    titleBox.setValue("");
+                }
                 refreshEnabled();
+                refreshTools();
             }
             return;
         }
@@ -741,8 +791,12 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         byte[] remoteBytes = remote.layoutBytes();
         if (!editable) {
             editable = true;
+            if (tool == null) {
+                tool = Tool.NMOS;
+            }
             load(remote.name(), remote.layout());
             refreshEnabled();
+            refreshTools();
             return;
         }
         if (sync.dirty()) {
@@ -961,7 +1015,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         if (clipboard == null) {
             return;
         }
-        EditResult result = clipboard.paste(layout, x, y);
+        EditResult result = libraryPaste ? clipboard.pasteLibrary(layout, x, y) : clipboard.paste(layout, x, y);
         if (!result.applied()) {
             show(result.messageKey() == null ? BlueprintMessages.PASTE_BLOCKED : result.messageKey());
             return;
@@ -970,6 +1024,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         applyEdit(result);
         publish();
         pasting = false;
+        libraryPaste = false;
     }
 
     private void openTemplateDialog() {
@@ -1139,7 +1194,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private void drawHelp(GuiGraphics graphics) {
         int canvasX = leftPos + IcDraftingTableMenu.CANVAS_X;
         int canvasY = topPos + IcDraftingTableMenu.CANVAS_Y;
-        int canvas = IcDraftingTableMenu.CANVAS;
+        int canvas = metrics.canvas();
         graphics.fill(canvasX, canvasY, canvasX + canvas, canvasY + canvas, 0xF2141C22);
         int textY = canvasY + 6 - helpScroll;
         int width = canvas - 12;
@@ -1164,7 +1219,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private void drawLibrary(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        graphics.fill(x, y, x + IcDraftingTableMenu.CANVAS, y + IcDraftingTableMenu.CANVAS, 0xF2141C22);
+        graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
         graphics.drawString(font, Component.translatable("screen.computerworks.library"), x + 6, y + 6, 0xFFE7E0D0, false);
         List<ChipTemplate> templates = ClientTemplateLibrary.templates();
         for (int i = 0; i < templates.size() && i < 8; i++) {
@@ -1185,7 +1240,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private boolean handleLibraryClick(double mouseX, double mouseY) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        if (mouseX < x || mouseY < y || mouseX > x + IcDraftingTableMenu.CANVAS || mouseY > y + IcDraftingTableMenu.CANVAS) {
+        if (mouseX < x || mouseY < y || mouseX > x + metrics.canvas() || mouseY > y + metrics.canvas()) {
             return false;
         }
         List<ChipTemplate> templates = ClientTemplateLibrary.templates();
@@ -1199,6 +1254,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             if (mouseX >= actions[0] && mouseX < actions[1] - 2) {
                 clipboard = template.clipboard();
                 beginPaste();
+                libraryPaste = true;
                 libraryOpen = false;
             } else if (mouseX >= actions[1] && mouseX < actions[2] - 2) {
                 if (template.id().equals(libraryRenameId)) {
@@ -1262,7 +1318,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private void drawTruth(GuiGraphics graphics) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        graphics.fill(x, y, x + IcDraftingTableMenu.CANVAS, y + IcDraftingTableMenu.CANVAS, 0xF2141C22);
+        graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
         graphics.drawString(font, Component.translatable("screen.computerworks.truth"), x + 6, y + 4, 0xFFE7E0D0, false);
         int col = 0;
         for (String name : draftTable.inputs()) {
@@ -1284,10 +1340,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 cx++;
             }
             int columns = draftTable.inputs().size() + draftTable.outputs().size();
-            if (autotestResult != null && row < autotestResult.rows().size() && 6 + columns * 28 < IcDraftingTableMenu.CANVAS - 32) {
+            if (autotestResult != null && row < autotestResult.rows().size() && 6 + columns * 28 < metrics.canvas() - 32) {
                 boolean pass = autotestResult.rows().get(row).passed();
                 graphics.drawString(font, Component.translatable(pass ? "screen.computerworks.autotest_pass" : "screen.computerworks.autotest_fail"),
-                        x + IcDraftingTableMenu.CANVAS - 28, y + 28 + row * 12, pass ? 0xFF8FDB8A : 0xFFFF8A7A, false);
+                        x + metrics.canvas() - 28, y + 28 + row * 12, pass ? 0xFF8FDB8A : 0xFFFF8A7A, false);
             }
         }
         graphics.drawString(font, Component.translatable("screen.computerworks.truth_add"), x + 6, y + 200, 0xFF9AD7FF, false);
@@ -1298,7 +1354,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private boolean handleTruthClick(double mouseX, double mouseY) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        if (mouseX < x || mouseY < y || mouseX > x + IcDraftingTableMenu.CANVAS || mouseY > y + IcDraftingTableMenu.CANVAS) {
+        if (mouseX < x || mouseY < y || mouseX > x + metrics.canvas() || mouseY > y + metrics.canvas()) {
             return false;
         }
         if (mouseY >= y + 196 && mouseY <= y + 212) {
@@ -1380,7 +1436,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
 
     private void drawGhost(GuiGraphics graphics, int mouseX, int mouseY) {
         Point hover = cellAt(mouseX, mouseY);
-        if (hover == null) {
+        if (hover == null || !editable) {
             return;
         }
         pasteX = hover.x();
@@ -1396,6 +1452,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                     fillCell(graphics, tx, ty, 0x66FFE08A);
                 }
             }
+        } else if (tool == null) {
+            return;
         } else if (!testMode && (tool == Tool.NMOS || tool == Tool.PMOS)) {
             MosfetType type = tool == Tool.NMOS ? MosfetType.NMOS : MosfetType.PMOS;
             boolean valid = previewValid(hover.x(), hover.y(), type);
@@ -1473,6 +1531,15 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         }
         if (source.pin(x, y) != null) {
             outlineCell(graphics, x, y, PIN_COLOR);
+        } else if (source.marker(x, y) != null) {
+            outlineCell(graphics, x, y, MARKER_COLOR);
+            if (right - px >= 6) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(px + 1, py + 1, 200);
+                graphics.pose().scale(0.5F, 0.5F, 1.0F);
+                graphics.drawString(font, source.marker(x, y).name(), 1, 1, MARKER_COLOR, false);
+                graphics.pose().popPose();
+            }
         }
     }
 
@@ -1560,8 +1627,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         int canvasX = leftPos + IcDraftingTableMenu.CANVAS_X;
         int canvasY = topPos + IcDraftingTableMenu.CANVAS_Y;
         return mouseX >= canvasX && mouseY >= canvasY
-                && mouseX < canvasX + IcDraftingTableMenu.CANVAS
-                && mouseY < canvasY + IcDraftingTableMenu.CANVAS;
+                && mouseX < canvasX + metrics.canvas()
+                && mouseY < canvasY + metrics.canvas();
     }
 
     private int cellScreenX(int cell) {
@@ -1638,7 +1705,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             case PIN -> 0xCCFFC857;
             case ERASER -> 0xAAFF6A6A;
             case SELECT -> 0x66FFE08A;
-            default -> 0x88FFFFFF;
+            case null, default -> 0x88FFFFFF;
         };
     }
 
@@ -1664,6 +1731,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         Pin pin = layout.pin(x, y);
         if (pin != null) {
             builder.append(' ').append(pin.name()).append(' ').append(pinTypeLabel(pin.type()));
+        } else if (layout.marker(x, y) != null) {
+            builder.append(' ').append(layout.marker(x, y).name());
         }
         if (testMode) {
             builder.append(' ').append(simulator.stateAt(x, y).symbol());
@@ -1725,7 +1794,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 "screen.computerworks.template_test"
         };
         int[] xs = new int[4];
-        int right = x + IcDraftingTableMenu.CANVAS - 4;
+        int right = x + metrics.canvas() - 4;
         for (int i = 3; i >= 0; i--) {
             int width = font.width(Component.translatable(keys[i]));
             right -= width;
@@ -1794,6 +1863,83 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         return selX0 >= 0 && selY0 >= 0 && selX1 >= 0 && selY1 >= 0;
     }
 
+    private void clearSelection() {
+        selX0 = selY0 = selX1 = selY1 = -1;
+    }
+
+    private boolean overBlueprintSlot(double mouseX, double mouseY) {
+        int x = leftPos + metrics.slotX();
+        int y = topPos + metrics.slotY();
+        return mouseX >= x - 1 && mouseX < x + 17 && mouseY >= y - 1 && mouseY < y + 17;
+    }
+
+    private List<BlueprintChoice> blueprintChoices() {
+        List<BlueprintChoice> choices = new ArrayList<>();
+        if (minecraft == null || minecraft.player == null) {
+            return choices;
+        }
+        Inventory inventory = minecraft.player.getInventory();
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.is(ModItems.CHIP_BLUEPRINT.get())) {
+                ChipBlueprintComponent data = ChipBlueprintComponent.fromStack(stack);
+                String name = data == null || data.name().isBlank()
+                        ? Component.translatable("screen.computerworks.untitled").getString()
+                        : data.name();
+                choices.add(new BlueprintChoice(slot, name));
+            }
+        }
+        return choices;
+    }
+
+    private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = leftPos + IcDraftingTableMenu.CANVAS_X;
+        int y = topPos + IcDraftingTableMenu.CANVAS_Y;
+        int canvas = metrics.canvas();
+        graphics.fill(x, y, x + canvas, y + canvas, 0xF2141C22);
+        graphics.drawString(font, Component.translatable("screen.computerworks.blueprint_picker"), x + 6, y + 6, 0xFFE7E0D0, false);
+        graphics.drawString(font, Component.translatable("screen.computerworks.blueprint_extract"), x + 6, y + 24, 0xFFFFE08A, false);
+        List<BlueprintChoice> choices = blueprintChoices();
+        if (choices.isEmpty()) {
+            graphics.drawString(font, Component.translatable("screen.computerworks.blueprint_picker_empty"), x + 6, y + 46, 0xFFC8BBA4, false);
+            return;
+        }
+        int rows = Math.max(1, (canvas - 50) / 16);
+        for (int i = 0; i < choices.size() && i < rows; i++) {
+            int row = y + 44 + i * 16;
+            int color = mouseY >= row && mouseY < row + 16 ? 0xFF9AD7FF : 0xFFE7E0D0;
+            graphics.drawString(font, font.plainSubstrByWidth(choices.get(i).name(), canvas - 16), x + 6, row + 3, color, false);
+        }
+    }
+
+    private void handlePickerClick(double mouseX, double mouseY) {
+        int x = leftPos + IcDraftingTableMenu.CANVAS_X;
+        int y = topPos + IcDraftingTableMenu.CANVAS_Y;
+        int canvas = metrics.canvas();
+        if (mouseX < x || mouseY < y || mouseX > x + canvas || mouseY > y + canvas) {
+            pickerOpen = false;
+            return;
+        }
+        if (mouseY >= y + 22 && mouseY < y + 40) {
+            PacketDistributor.sendToServer(new BlueprintSlotPayload(menu.getBlockPos(), BlueprintSlotPayload.EXTRACT));
+            pickerOpen = false;
+            return;
+        }
+        List<BlueprintChoice> choices = blueprintChoices();
+        int rows = Math.max(1, (canvas - 50) / 16);
+        for (int i = 0; i < choices.size() && i < rows; i++) {
+            int row = y + 44 + i * 16;
+            if (mouseY >= row && mouseY < row + 16) {
+                PacketDistributor.sendToServer(new BlueprintSlotPayload(menu.getBlockPos(), choices.get(i).slot()));
+                pickerOpen = false;
+                return;
+            }
+        }
+    }
+
+    private record BlueprintChoice(int slot, String name) {
+    }
+
     private static TruthTable tableFromPins(ChipLayout layout) {
         List<String> inputs = new ArrayList<>();
         List<String> outputs = new ArrayList<>();
@@ -1827,7 +1973,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private void drawDip(GuiGraphics graphics) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        graphics.fill(x, y, x + IcDraftingTableMenu.CANVAS, y + IcDraftingTableMenu.CANVAS, 0xF2141C22);
+        graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
         int pins = DipPackage.resolvedSize(layout);
         graphics.drawString(font, Component.translatable("screen.computerworks.dip_title", pins, DipPackage.vccPin(pins), DipPackage.gndPin(pins)), x + 6, y + 6, 0xFFE7E0D0, false);
         graphics.drawString(font, "−", x + 6, y + 18, 0xFF9AD7FF, false);
@@ -1835,7 +1981,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         graphics.drawString(font, "+", x + 62, y + 18, 0xFF9AD7FF, false);
         graphics.drawString(font, Component.translatable("screen.computerworks.dip_auto"), x + 150, y + 18, 0xFF9AD7FF, false);
         DipPinMap map = DipPackage.resolved(layout);
-        DipDiagram.Scene scene = DipDiagram.build(layout, map, pins, x + 2, y + 30, IcDraftingTableMenu.CANVAS - 4, IcDraftingTableMenu.CANVAS - 34);
+        DipDiagram.Scene scene = DipDiagram.build(layout, map, pins, x + 2, y + 30, metrics.canvas() - 4, metrics.canvas() - 34);
         drawDipBody(graphics, scene);
         for (DipDiagram.Route route : scene.routes()) {
             drawRoute(graphics, route.points());
@@ -1861,7 +2007,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 if (selected) {
                     graphics.fill(box.x() + box.w(), labelY - 1, labelX + font.width(label) + 1, labelY + 9, 0x664C3A10);
                 }
-                graphics.drawString(font, font.plainSubstrByWidth(label, x + IcDraftingTableMenu.CANVAS - (box.x() + box.w() + 3)), labelX, labelY, color, false);
+                graphics.drawString(font, font.plainSubstrByWidth(label, x + metrics.canvas() - (box.x() + box.w() + 3)), labelX, labelY, color, false);
             }
         }
     }
@@ -1950,7 +2096,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private boolean handleDipClick(double mouseX, double mouseY) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
-        if (mouseX < x || mouseY < y || mouseX > x + IcDraftingTableMenu.CANVAS || mouseY > y + IcDraftingTableMenu.CANVAS) {
+        if (mouseX < x || mouseY < y || mouseX > x + metrics.canvas() || mouseY > y + metrics.canvas()) {
             return false;
         }
         if (!editable) {
@@ -1974,8 +2120,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             }
         }
         DipPinMap map = DipPackage.resolved(layout);
-        DipDiagram.Scene scene = DipDiagram.build(layout, map, pins, x + 2, y + 30, IcDraftingTableMenu.CANVAS - 4, IcDraftingTableMenu.CANVAS - 34);
-        int packagePin = DipDiagram.pinAt(scene, mouseX, mouseY, x + 2, x + IcDraftingTableMenu.CANVAS - 2);
+        DipDiagram.Scene scene = DipDiagram.build(layout, map, pins, x + 2, y + 30, metrics.canvas() - 4, metrics.canvas() - 34);
+        int packagePin = DipDiagram.pinAt(scene, mouseX, mouseY, x + 2, x + metrics.canvas() - 2);
         if (packagePin == 0) {
             dipSelectedPin = 0;
             return true;
@@ -2053,12 +2199,13 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     }
 
     private boolean overlayOpen() {
-        return helpOpen || libraryOpen || templateDialog || truthOpen || dipOpen || pinDialog || shrinkConfirm;
+        return helpOpen || libraryOpen || pickerOpen || templateDialog || truthOpen || dipOpen || pinDialog || shrinkConfirm;
     }
 
     private void closeOverlays() {
         helpOpen = false;
         libraryOpen = false;
+        pickerOpen = false;
         templateDialog = false;
         truthOpen = false;
         dipOpen = false;
