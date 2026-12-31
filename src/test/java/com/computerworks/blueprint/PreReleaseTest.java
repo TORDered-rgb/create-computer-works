@@ -79,7 +79,7 @@ class PreReleaseTest {
         assertFalse(toml.toLowerCase().contains("temporary"));
         String properties = Files.readString(root.resolve("gradle.properties"));
         assertTrue(properties.contains("mod_authors=Toko, Modovich"));
-        assertTrue(properties.contains("mod_version=0.1.1-alpha"));
+        assertTrue(properties.contains("mod_version=0.1.2-alpha"));
 
         String license = Files.readString(root.resolve("LICENSE"));
         assertTrue(license.contains("Copyright (c) 2026 Toko"));
