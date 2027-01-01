@@ -10,7 +10,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-class PlaytestFixesTest {
+public class PlaytestFixesTest {
     @Test
     void voltsNeverPrintASignedZeroAndStatesUseSymbols() {
         assertEquals("0.00", ChipText.volts(-0.001f));
@@ -271,7 +271,7 @@ class PlaytestFixesTest {
         return DipPackage.resolved(layout).packagePin(layout.pin(x, y).index());
     }
 
-    private static ChipLayout latch() {
+    public static ChipLayout latch() {
         ChipLayout layout = ChipLayout.empty();
         layout = nor(layout, 6);
         layout = nor(layout, 18);

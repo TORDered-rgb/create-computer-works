@@ -24,6 +24,10 @@ repositories {
         url = 'https://maven.createmod.net'
     }
     maven {
+        name = 'Registrate'
+        url = 'https://maven.ithundxr.dev/snapshots'
+    }
+    maven {
         name = 'Architectury'
         url = 'https://maven.architectury.dev/'
         content { includeGroup 'dev.architectury' }
@@ -96,6 +100,8 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Compile the network test against Power Grid, but do not load that jar as a mod.
+    testCompileOnly("maven.modrinth:eWiBLJ9R:${powergrid_maven}") { transitive = false }
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
@@ -125,8 +131,38 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+def powerGridClasses = layout.buildDirectory.dir('powergrid-classes')
+tasks.register('extractPowerGridClasses', Sync) {
+    from({
+        zipTree(configurations.compileClasspath.find { it.name.contains('eWiBLJ9R') })
+    })
+    into powerGridClasses
+    exclude 'META-INF/neoforge.mods.toml'
+}
+tasks.named('compileTestJava').configure { dependsOn 'extractPowerGridClasses' }
+
+def networkProbeClasspath = {
+    def jars = []
+    jars += sourceSets.main.output.classesDirs
+    jars += sourceSets.main.output.resourcesDir
+    jars += sourceSets.test.output.classesDirs
+    jars += powerGridClasses.get().asFile
+    jars += files("$buildDir/moddev/artifacts/neoforge-${neo_version}-merged.jar")
+    jars += fileTree("$buildDir/minecraft-junit/.cache/jij") { include "**/ejml-*.jar" }
+    jars += configurations.compileClasspath.filter { it.name.contains('create-') || it.name.contains('ponder-') || it.name.contains('flywheel-') }
+    jars += configurations.detachedConfiguration(
+            dependencies.create("dev.architectury:architectury-neoforge:13.0.8") { transitive = false },
+            dependencies.create("com.tterrag.registrate:Registrate:MC1.21-1.3.0+67") { transitive = false }
+    )
+    jars += configurations.testRuntimeClasspath
+    return files(jars).asPath
+}
+
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    classpath += files(powerGridClasses)
+    classpath += fileTree("$buildDir/minecraft-junit/.cache/jij") { include "**/ejml-*.jar" }
+    systemProperty 'computerworks.networkProbeClasspath', networkProbeClasspath()
     testLogging {
         events 'passed', 'failed', 'skipped'
         exceptionFormat = 'full'
