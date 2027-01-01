@@ -222,8 +222,8 @@ public final class DipChipComponent extends Component implements IComponentGoggl
         for (int i = 0; i < runtime.outputSlot.size(); i++) {
             int slot = runtime.outputSlot.get(i);
             LogicState state = powered ? runtime.logic.packageState(runtime.chip.packagePin(slot)) : LogicState.Z;
-            runtime.high.get(i).setState(state == LogicState.ONE);
-            runtime.low.get(i).setState(state == LogicState.ZERO);
+            drive(runtime.high.get(i), state == LogicState.ONE);
+            drive(runtime.low.get(i), state == LogicState.ZERO);
         }
     }
 
@@ -266,8 +266,8 @@ public final class DipChipComponent extends Component implements IComponentGoggl
             runtime.powered = false;
         }
         for (int i = 0; i < runtime.high.size(); i++) {
-            runtime.high.get(i).setState(false);
-            runtime.low.get(i).setState(false);
+            drive(runtime.high.get(i), false);
+            drive(runtime.low.get(i), false);
         }
     }
 
@@ -339,18 +339,7 @@ public final class DipChipComponent extends Component implements IComponentGoggl
                         low = runtime.low.get(i).getState();
                     }
                 }
-                LogicState state = LogicState.Z;
-                if (powered) {
-                    if (high && low) {
-                        state = LogicState.X;
-                    } else if (high) {
-                        state = LogicState.ONE;
-                    } else if (low) {
-                        state = LogicState.ZERO;
-                    } else if (runtime.logic != null) {
-                        state = runtime.logic.packageState(packagePin);
-                    }
-                }
+                LogicState state = powered ? ChipSupply.readInput(volts, gnd, vcc) : LogicState.Z;
                 tooltip.add(net.minecraft.network.chat.Component.translatable(
                         "goggle.computerworks.dip.output",
                         packagePin,
@@ -362,6 +351,20 @@ public final class DipChipComponent extends Component implements IComponentGoggl
             }
         }
         return true;
+    }
+
+    /**
+     * Apply the switch state and force the solver to see it. A plain setState is ignored
+     * when the state flag already matches, so a conductance update dropped while the
+     * network was dirty would otherwise leave a 47 ohm driver stuck open. The pin then
+     * sits on the switching-load divider, about 12 kOhm into the 10 kOhm load.
+     */
+    private static void drive(SwitchedWire wire, boolean on) {
+        wire.setResistance(ChipSupply.OUTPUT_OHMS);
+        if (wire.getState() == on) {
+            wire.setState(!on);
+        }
+        wire.setState(on);
     }
 
     static final class Runtime {

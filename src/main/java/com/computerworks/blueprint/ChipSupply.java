@@ -35,6 +35,27 @@ public final class ChipSupply {
         return railVolts <= REVERSE_VOLTS;
     }
 
+    /**
+     * Voltage at an output pin driven through {@link #OUTPUT_OHMS} into {@code loadOhms}.
+     * A high pin is pulled to the rail, a low pin to ground. Both switches off leaves the pin at 0
+     * when the only load is a resistor to ground.
+     */
+    public static float outputVolts(float railVolts, float loadOhms, boolean high, boolean low) {
+        if (railVolts <= 0f || loadOhms <= 0f) {
+            return 0f;
+        }
+        if (high && !low) {
+            return railVolts * loadOhms / (OUTPUT_OHMS + loadOhms);
+        }
+        if (low && !high) {
+            return 0f;
+        }
+        if (high && low) {
+            return railVolts * 0.5f;
+        }
+        return 0f;
+    }
+
     public static LogicState readInput(float pinVolts, float gndVolts, float railVolts) {
         float span = railVolts - gndVolts;
         if (span <= 0.0f) {

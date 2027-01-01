@@ -83,8 +83,9 @@ public final class BreadboardLayout {
     }
 
     public static int boardPixelHeight(int pitch) {
-        // red, +holes, -holes, blue, groove, numbers, A-E, trench, F-J, groove, red, +holes, -holes, blue
-        return 1 + pitch + pitch + 1 + 2 + 9 + 5 * pitch + Math.max(3, pitch / 2) + 5 * pitch + 2 + 1 + pitch + pitch + 1;
+        int width = COLS * pitch;
+        return Math.max(24, Math.round(width * com.computerworks.breadboard.BreadboardGrid.TEXTURE_HEIGHT
+                / (float) com.computerworks.breadboard.BreadboardGrid.TEXTURE_WIDTH));
     }
 
     public static int widthFor(int pitch) {
@@ -97,27 +98,16 @@ public final class BreadboardLayout {
 
     /** Hole rectangle left, relative to the board origin. */
     public static int holeLeft(int pitch, int hole) {
-        return BreadboardSpec.col(hole) * pitch + 1;
+        int width = COLS * pitch;
+        int center = Math.round(com.computerworks.breadboard.BreadboardGrid.along(hole) * width);
+        return center - holeSize(pitch) / 2;
     }
 
     /** Hole rectangle top, relative to the board origin. Matches the drawn grid. */
     public static int holeTop(int pitch, int hole) {
-        int y = 1; // after the top red line
-        if (!BreadboardSpec.terminal(hole)) {
-            int rail = BreadboardSpec.rail(hole);
-            return switch (rail) {
-                case BreadboardSpec.RAIL_TOP_PLUS -> y;
-                case BreadboardSpec.RAIL_TOP_MINUS -> y + pitch;
-                case BreadboardSpec.RAIL_BOTTOM_PLUS -> bottomRailTop(pitch);
-                default -> bottomRailTop(pitch) + pitch;
-            };
-        }
-        int mainTop = mainFieldTop(pitch);
-        int row = BreadboardSpec.row(hole);
-        if (row <= BreadboardSpec.ROW_E) {
-            return mainTop + row * pitch;
-        }
-        return mainTop + 5 * pitch + trenchHeight(pitch) + (row - BreadboardSpec.ROW_F) * pitch;
+        int height = boardPixelHeight(pitch);
+        int center = Math.round(com.computerworks.breadboard.BreadboardGrid.across(hole) * height);
+        return center - holeSize(pitch) / 2;
     }
 
     public static int holeSize(int pitch) {

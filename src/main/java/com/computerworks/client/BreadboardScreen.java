@@ -162,9 +162,14 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
                 graphics.drawString(font, Integer.toString(col + 1), originX + col * pitch, originY + blueTop + 3, 0xFF3C2C1E, false);
             }
         }
+        float letterScale = Math.min(1.0F, pitch / 9.0F);
         for (int row = 0; row < BreadboardSpec.TERMINAL_ROWS; row++) {
             int y = originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.terminalHole(0, row));
-            graphics.drawString(font, String.valueOf(BreadboardSpec.ROW_LETTERS[row]), originX - 8, y, 0xFF3C2C1E, false);
+            graphics.pose().pushPose();
+            graphics.pose().translate(originX - 8, y, 0);
+            graphics.pose().scale(letterScale, letterScale, 1.0F);
+            graphics.drawString(font, String.valueOf(BreadboardSpec.ROW_LETTERS[row]), 0, 0, 0xFF3C2C1E, false);
+            graphics.pose().popPose();
         }
         graphics.drawString(font, "+", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_PLUS, 0)), 0xFFB02020, false);
         graphics.drawString(font, "-", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_MINUS, 0)), 0xFF2040A0, false);
