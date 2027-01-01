@@ -4,6 +4,8 @@
   "item.computerworks.ic_drafting_table": "Стол проектирования ИС",
   "block.computerworks.breadboard": "Макетная плата",
   "item.computerworks.breadboard": "Макетная плата",
+  "tooltip.computerworks.breadboard.empty": "Пустая макетная плата",
+  "tooltip.computerworks.breadboard.contents": "Чипы: %s   Перемычки: %s",
   "item.computerworks.chip_blueprint": "Чертёж микросхемы",
   "item.computerworks.chip_blueprint.empty": "Пустой чертёж",
   "item.computerworks.chip_blueprint.hint": "Вставьте в стол проектирования ИС. Размер кристалла: 8, 16, 32, 64 или 128.",

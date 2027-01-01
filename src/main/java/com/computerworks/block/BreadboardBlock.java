@@ -1,6 +1,9 @@
 package com.computerworks.block;
 
 import com.computerworks.blockentity.BreadboardBlockEntity;
+import com.computerworks.component.BreadboardContents;
+import com.computerworks.registry.ModDataComponents;
+import com.computerworks.registry.ModItems;
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
@@ -8,11 +11,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
@@ -20,6 +27,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -27,12 +35,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BreadboardBlock extends BaseEntityBlock {
     public static final MapCodec<BreadboardBlock> CODEC = simpleCodec(BreadboardBlock::new);
+    public static final DirectionProperty ATTACH = DirectionProperty.create("attach");
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 2, 16);
 
     public BreadboardBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(ATTACH, Direction.UP).setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -42,32 +50,50 @@ public class BreadboardBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(ATTACH, FACING);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        Direction face = context.getClickedFace();
+        Direction facing = context.getHorizontalDirection();
+        BlockState state = defaultBlockState().setValue(ATTACH, face).setValue(FACING, facing);
+        return state.canSurvive(context.getLevel(), context.getClickedPos()) ? state : null;
+    }
+
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        Direction attach = state.getValue(ATTACH);
+        BlockPos support = pos.relative(attach.getOpposite());
+        return level.getBlockState(support).isFaceSturdy(level, support, attach);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState() : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
     }
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        return state.setValue(ATTACH, rotation.rotate(state.getValue(ATTACH))).setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+        return state.rotate(mirror.getRotation(state.getValue(ATTACH)));
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
+            return board.shape(state);
+        }
+        return BreadboardBlockEntity.defaultShape(state);
     }
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override
@@ -87,9 +113,21 @@ public class BreadboardBlock extends BaseEntityBlock {
     }
 
     @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        ItemStack stack = new ItemStack(ModItems.BREADBOARD.get());
+        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
+            BreadboardContents contents = BreadboardContents.from(board.state());
+            if (!contents.isEmpty()) {
+                stack.set(ModDataComponents.BREADBOARD_CONTENTS.get(), contents);
+            }
+        }
+        return stack;
+    }
+
+    @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
-            board.dropContents();
+            board.dropAsItem();
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

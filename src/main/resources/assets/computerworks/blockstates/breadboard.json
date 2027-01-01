@@ -1,8 +1,5 @@
 {
   "variants": {
-    "facing=north": { "model": "computerworks:block/breadboard" },
-    "facing=south": { "model": "computerworks:block/breadboard", "y": 180 },
-    "facing=west": { "model": "computerworks:block/breadboard", "y": 270 },
-    "facing=east": { "model": "computerworks:block/breadboard", "y": 90 }
+    "": { "model": "computerworks:block/breadboard" }
   }
 }

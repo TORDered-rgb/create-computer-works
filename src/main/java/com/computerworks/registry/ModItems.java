@@ -29,7 +29,7 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, BlockItem> BREADBOARD = ITEMS.register(
             "breadboard",
-            () -> new BlockItem(ModBlocks.BREADBOARD.get(), new Item.Properties())
+            () -> new com.computerworks.item.BreadboardItem(new Item.Properties().stacksTo(1))
     );
 
     public static final DeferredHolder<Item, ChipBlueprintItem> CHIP_BLUEPRINT = ITEMS.register(

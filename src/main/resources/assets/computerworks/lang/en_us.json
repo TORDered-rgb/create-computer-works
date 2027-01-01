@@ -4,6 +4,8 @@
   "item.computerworks.ic_drafting_table": "IC Drafting Table",
   "block.computerworks.breadboard": "Breadboard",
   "item.computerworks.breadboard": "Breadboard",
+  "tooltip.computerworks.breadboard.empty": "Empty breadboard",
+  "tooltip.computerworks.breadboard.contents": "Chips: %s   Jumpers: %s",
   "item.computerworks.chip_blueprint": "Chip Blueprint",
   "item.computerworks.chip_blueprint.empty": "Blank blueprint",
   "item.computerworks.chip_blueprint.hint": "Insert into an IC Drafting Table to draw a chip. Die sizes are 8, 16, 32, 64, and 128.",

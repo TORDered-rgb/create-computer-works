@@ -16,13 +16,14 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Server-side breadboard edits. Chips move between the player inventory and the board with no dupes. */
+/** Server-side breadboard edits. A carried compiled chip is placed from the cursor. */
 public record BreadboardActionPayload(BlockPos pos, int action, int a, int b, int c) implements CustomPacketPayload {
     public static final int PLACE_CHIP = 1;
-    public static final int REMOVE_HOLE = 2;
-    public static final int ADD_JUMPER = 3;
-    public static final int UNDO = 4;
-    public static final int REDO = 5;
+    public static final int PICKUP_CHIP = 2;
+    public static final int REMOVE_HOLE = 3;
+    public static final int ADD_JUMPER = 4;
+    public static final int UNDO = 5;
+    public static final int REDO = 6;
 
     public static final Type<BreadboardActionPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(ComputerWorks.MOD_ID, "breadboard_action")
@@ -55,7 +56,8 @@ public record BreadboardActionPayload(BlockPos pos, int action, int a, int b, in
             return;
         }
         switch (payload.action) {
-            case PLACE_CHIP -> placeChip(player, board, payload.a, payload.b);
+            case PLACE_CHIP -> placeChip(player, menu, board, payload.a);
+            case PICKUP_CHIP -> pickupChip(menu, board, payload.a);
             case REMOVE_HOLE -> removeHole(player, board, payload.a);
             case ADD_JUMPER -> addJumper(player, board, payload.a, payload.b, payload.c);
             case UNDO -> board.undo();
@@ -63,32 +65,34 @@ public record BreadboardActionPayload(BlockPos pos, int action, int a, int b, in
             default -> {
             }
         }
+        menu.broadcastChanges();
     }
 
-    private static void placeChip(ServerPlayer player, BreadboardBlockEntity board, int inventoryIndex, int anchorCol) {
-        if (inventoryIndex < 0 || inventoryIndex >= 36) {
-            return;
-        }
-        ItemStack chosen = player.getInventory().getItem(inventoryIndex);
-        String failure = board.state().placeFailure(anchorCol, chosen);
+    private static void placeChip(ServerPlayer player, BreadboardMenu menu, BreadboardBlockEntity board, int anchorCol) {
+        ItemStack carried = menu.getCarried();
+        String failure = board.state().placeFailure(anchorCol, carried);
         if (failure != null) {
             tell(player, failure);
             return;
         }
-        ItemStack moving = chosen.copy();
+        ItemStack moving = carried.copy();
         moving.setCount(1);
-        chosen.shrink(1);
-        if (chosen.isEmpty()) {
-            player.getInventory().setItem(inventoryIndex, ItemStack.EMPTY);
-        }
         board.pushUndo();
         if (!board.state().placeChip(anchorCol, moving)) {
-            giveOrDrop(player, moving);
             tell(player, "message.computerworks.breadboard_no_fit");
-            board.markUpdated();
             return;
         }
-        player.getInventory().setChanged();
+        carried.shrink(1);
+        menu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
+        board.markUpdated();
+    }
+
+    private static void pickupChip(BreadboardMenu menu, BreadboardBlockEntity board, int hole) {
+        if (!menu.getCarried().isEmpty() || board.state().chipAt(hole) == null) {
+            return;
+        }
+        board.pushUndo();
+        menu.setCarried(board.state().removeChipAt(hole));
         board.markUpdated();
     }
 
@@ -96,7 +100,10 @@ public record BreadboardActionPayload(BlockPos pos, int action, int a, int b, in
         BreadboardState state = board.state();
         if (state.chipAt(hole) != null) {
             board.pushUndo();
-            giveOrDrop(player, state.removeChipAt(hole));
+            ItemStack stack = state.removeChipAt(hole);
+            if (!player.getInventory().add(stack) && !stack.isEmpty()) {
+                player.drop(stack, false);
+            }
             board.markUpdated();
             return;
         }
@@ -123,16 +130,6 @@ public record BreadboardActionPayload(BlockPos pos, int action, int a, int b, in
         }
         board.pushUndoFrom(snapshot);
         board.markUpdated();
-    }
-
-    private static void giveOrDrop(ServerPlayer player, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!player.getInventory().add(stack) && !stack.isEmpty()) {
-            player.drop(stack, false);
-        }
-        player.getInventory().setChanged();
     }
 
     private static void tell(ServerPlayer player, String key) {

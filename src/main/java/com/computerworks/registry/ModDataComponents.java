@@ -1,6 +1,7 @@
 package com.computerworks.registry;
 
 import com.computerworks.ComputerWorks;
+import com.computerworks.component.BreadboardContents;
 import com.computerworks.component.ChipBlueprintComponent;
 import com.computerworks.component.CompiledChipComponent;
 import com.computerworks.component.PackageComponent;
@@ -36,6 +37,11 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("package", builder -> builder
                     .persistent(PackageComponent.CODEC)
                     .networkSynchronized(PackageComponent.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BreadboardContents>> BREADBOARD_CONTENTS =
+            DATA_COMPONENTS.registerComponentType("breadboard_contents", builder -> builder
+                    .persistent(BreadboardContents.CODEC)
+                    .networkSynchronized(BreadboardContents.STREAM_CODEC));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> BURNT =
             DATA_COMPONENTS.registerComponentType("burnt", builder -> builder

@@ -3,19 +3,14 @@
   "category": "misc",
   "pattern": [
     "NNN",
-    "KCK",
-    "NNN"
+    "KSK",
+    "NCN"
   ],
   "key": {
-    "N": {
-      "item": "minecraft:iron_nugget"
-    },
-    "K": {
-      "item": "minecraft:dried_kelp"
-    },
-    "C": {
-      "item": "minecraft:copper_ingot"
-    }
+    "N": { "item": "minecraft:iron_nugget" },
+    "K": { "item": "minecraft:dried_kelp" },
+    "S": { "item": "minecraft:slime_ball" },
+    "C": { "item": "minecraft:copper_ingot" }
   },
   "result": {
     "id": "computerworks:breadboard",

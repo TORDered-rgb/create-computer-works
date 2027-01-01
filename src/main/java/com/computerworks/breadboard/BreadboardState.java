@@ -143,6 +143,26 @@ public final class BreadboardState {
         return tag;
     }
 
+    public void loadContents(com.computerworks.component.BreadboardContents contents) {
+        chips.clear();
+        jumpers.clear();
+        if (contents == null) {
+            return;
+        }
+        for (com.computerworks.component.BreadboardContents.SeatedChip chip : contents.chips()) {
+            if (!chip.stack().isEmpty()) {
+                chips.add(new PlacedChip(chip.col(), chip.stack()));
+            }
+        }
+        for (com.computerworks.component.BreadboardContents.SavedJumper jumper : contents.jumpers()) {
+            try {
+                jumpers.add(new BreadboardJumper(jumper.from(), jumper.to(), jumper.color()));
+            } catch (IllegalArgumentException ignored) {
+                // Skip a corrupt jumper and keep the rest of the board.
+            }
+        }
+    }
+
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         chips.clear();
         jumpers.clear();

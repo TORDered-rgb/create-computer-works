@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
@@ -34,6 +35,11 @@ public final class ComputerWorksClient {
         };
         event.register(ModMenus.IC_DRAFTING_TABLE.get(), IcDraftingTableScreen::new);
         event.register(ModMenus.BREADBOARD.get(), BreadboardScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(com.computerworks.registry.ModBlockEntities.BREADBOARD.get(), BreadboardRenderer::new);
     }
 
     @SubscribeEvent
