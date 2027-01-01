@@ -19,6 +19,9 @@ public final class ModCreativeTabs {
             .displayItems((parameters, output) -> {
                 output.accept(ModItems.IC_DRAFTING_TABLE.get());
                 output.accept(ModItems.BREADBOARD.get());
+                output.accept(ModItems.DIP_SWITCH_4.get());
+                output.accept(ModItems.DIP_SWITCH_8.get());
+                output.accept(ModItems.SLIDE_SWITCH.get());
                 output.accept(ModItems.CHIP_BLUEPRINT.get());
                 output.accept(ModItems.SILICON_DUST.get());
                 output.accept(ModItems.TECHNICAL_SILICON.get());

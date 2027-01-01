@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "R R",
+    "NNN",
+    "K K"
+  ],
+  "key": {
+    "R": { "item": "minecraft:redstone" },
+    "N": { "item": "minecraft:iron_nugget" },
+    "K": { "item": "minecraft:dried_kelp" }
+  },
+  "result": {
+    "id": "computerworks:dip_switch_4",
+    "count": 1
+  }
+}

@@ -143,6 +143,44 @@ class PlaytestFixesTest {
     }
 
     @Test
+    void draftingTableLatchPowersUpToComplementaryBits() {
+        ChipLayout layout = latch();
+        Set<LogicState> seen = new HashSet<>();
+        for (int seed = 1; seed <= 16; seed++) {
+            ChipLogicSimulator simulator = new ChipLogicSimulator();
+            simulator.load(layout);
+            simulator.setDrive(6, 0, LogicState.ZERO);
+            simulator.setDrive(18, 0, LogicState.ZERO);
+            simulator.powerUp(seed);
+            LogicState q = simulator.pinState("Q");
+            LogicState qb = simulator.pinState("QB");
+            assertTrue(q == LogicState.ZERO || q == LogicState.ONE, "Q " + q);
+            assertTrue(qb == LogicState.ZERO || qb == LogicState.ONE, "QB " + qb);
+            assertNotEquals(q, qb, "seed " + seed + " Q=" + q + " QB=" + qb);
+            seen.add(q);
+        }
+        assertEquals(2, seen.size());
+    }
+
+    @Test
+    void feedbackGatesAreNotReportedAsFloating() {
+        ChipNetlist latchNet = ChipNetlistAnalyzer.analyze(latch());
+        for (DrcWarning warning : latchNet.warnings()) {
+            assertNotEquals(DrcCode.FLOATING_GATE, warning.code(), warning.x() + "," + warning.y());
+        }
+
+        ChipLayout loose = BlueprintTestKit.stamp(ChipLayout.empty(), 8, 8, MosfetType.NMOS, Rotation.HORIZONTAL);
+        loose.setContactDiff(7, 8, true);
+        loose.setContactDiff(9, 8, true);
+        ChipNetlist looseNet = ChipNetlistAnalyzer.analyze(loose);
+        boolean floating = false;
+        for (DrcWarning warning : looseNet.warnings()) {
+            floating |= warning.code() == DrcCode.FLOATING_GATE;
+        }
+        assertTrue(floating);
+    }
+
+    @Test
     void diagramRoutesMappedPinsAndCachesTheResult() {
         for (int size : new int[] {8, 128}) {
             ChipLayout layout = ChipLayout.empty(size);

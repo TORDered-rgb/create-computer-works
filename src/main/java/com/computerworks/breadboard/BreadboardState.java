@@ -19,10 +19,15 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class BreadboardState {
     private final List<PlacedChip> chips = new ArrayList<>();
+    private final List<PlacedPart> parts = new ArrayList<>();
     private final List<BreadboardJumper> jumpers = new ArrayList<>();
 
     public List<PlacedChip> chips() {
         return List.copyOf(chips);
+    }
+
+    public List<PlacedPart> parts() {
+        return List.copyOf(parts);
     }
 
     public List<BreadboardJumper> jumpers() {
@@ -33,6 +38,9 @@ public final class BreadboardState {
         BreadboardState copy = new BreadboardState();
         for (PlacedChip chip : chips) {
             copy.chips.add(new PlacedChip(chip.anchorCol(), chip.stack()));
+        }
+        for (PlacedPart part : parts) {
+            copy.parts.add(part.copy());
         }
         copy.jumpers.addAll(jumpers);
         return copy;
@@ -48,7 +56,53 @@ public final class BreadboardState {
     }
 
     public boolean occupied(int hole) {
-        return chipAt(hole) != null;
+        return chipAt(hole) != null || partAt(hole) != null;
+    }
+
+    public PlacedPart partAt(int hole) {
+        for (PlacedPart part : parts) {
+            if (part.occupies(hole)) {
+                return part;
+            }
+        }
+        return null;
+    }
+
+    public boolean placePart(int hole, ItemStack stack) {
+        PlacedPart.Kind kind = PlacedPart.kindOf(stack);
+        if (kind == null) {
+            return false;
+        }
+        int seat = kind == PlacedPart.Kind.SLIDE ? hole : BreadboardSpec.terminalHole(BreadboardSpec.col(hole), BreadboardSpec.ROW_E);
+        if (kind != PlacedPart.Kind.SLIDE && !BreadboardSpec.terminal(hole)) {
+            return false;
+        }
+        PlacedPart part = new PlacedPart(kind, seat, 0);
+        int[] holes = part.holes();
+        if (holes == null) {
+            return false;
+        }
+        for (int occupied : holes) {
+            if (occupied(occupied)) {
+                return false;
+            }
+        }
+        parts.add(part);
+        return true;
+    }
+
+    public ItemStack removePartAt(int hole) {
+        for (int i = 0; i < parts.size(); i++) {
+            if (parts.get(i).occupies(hole)) {
+                return parts.remove(i).stack();
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public boolean togglePartAt(int hole) {
+        PlacedPart part = partAt(hole);
+        return part != null && part.toggleAt(hole);
     }
 
     public String placeFailure(int anchorCol, ItemStack stack) {
@@ -117,6 +171,7 @@ public final class BreadboardState {
             stacks.add(chip.stack());
         }
         chips.clear();
+        parts.clear();
         jumpers.clear();
         return stacks;
     }
@@ -140,14 +195,31 @@ public final class BreadboardState {
             jumperTags.add(jumperTag);
         }
         tag.put("Jumpers", jumperTags);
+        ListTag partTags = new ListTag();
+        for (PlacedPart part : parts) {
+            CompoundTag partTag = new CompoundTag();
+            partTag.putString("Kind", part.kind().name());
+            partTag.putInt("Hole", part.hole());
+            partTag.putInt("Levers", part.levers());
+            partTags.add(partTag);
+        }
+        tag.put("Parts", partTags);
         return tag;
     }
 
     public void loadContents(com.computerworks.component.BreadboardContents contents) {
         chips.clear();
+        parts.clear();
         jumpers.clear();
         if (contents == null) {
             return;
+        }
+        for (com.computerworks.component.BreadboardContents.SavedPart part : contents.parts()) {
+            try {
+                parts.add(new PlacedPart(PlacedPart.Kind.valueOf(part.kind()), part.hole(), part.levers()));
+            } catch (IllegalArgumentException ignored) {
+                // Skip a corrupt switch and keep the rest of the board.
+            }
         }
         for (com.computerworks.component.BreadboardContents.SeatedChip chip : contents.chips()) {
             if (!chip.stack().isEmpty()) {
@@ -165,6 +237,7 @@ public final class BreadboardState {
 
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         chips.clear();
+        parts.clear();
         jumpers.clear();
         ListTag chipTags = tag.getList("Chips", Tag.TAG_COMPOUND);
         for (int i = 0; i < chipTags.size(); i++) {
@@ -183,6 +256,19 @@ public final class BreadboardState {
                 // Skip a corrupt jumper and keep the rest of the board.
             }
         }
+        ListTag partTags = tag.getList("Parts", Tag.TAG_COMPOUND);
+        for (int i = 0; i < partTags.size(); i++) {
+            CompoundTag partTag = partTags.getCompound(i);
+            try {
+                parts.add(new PlacedPart(PlacedPart.Kind.valueOf(partTag.getString("Kind")), partTag.getInt("Hole"), partTag.getInt("Levers")));
+            } catch (IllegalArgumentException ignored) {
+                // Skip a corrupt switch and keep the rest of the board.
+            }
+        }
+    }
+
+    public static boolean isPlaceable(ItemStack stack) {
+        return isDip(stack) || PlacedPart.kindOf(stack) != null;
     }
 
     public static boolean isDip(ItemStack stack) {

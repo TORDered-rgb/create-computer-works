@@ -62,18 +62,6 @@ public class BreadboardBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        Direction attach = state.getValue(ATTACH);
-        BlockPos support = pos.relative(attach.getOpposite());
-        return level.getBlockState(support).isFaceSturdy(level, support, attach);
-    }
-
-    @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        return !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState() : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
-    }
-
-    @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(ATTACH, rotation.rotate(state.getValue(ATTACH))).setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
@@ -102,12 +90,34 @@ public class BreadboardBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hitResult) {
+        if (stack.getItem() instanceof com.computerworks.item.BreadboardItem item) {
+            InteractionResult result = item.placeOnBoard(player, level, pos, hand, hitResult);
+            return result.consumesAction() ? net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide) : net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
-            serverPlayer.openMenu(board, pos);
+            int index = board.boardAt(
+                    hitResult.getLocation().x - pos.getX(),
+                    hitResult.getLocation().y - pos.getY(),
+                    hitResult.getLocation().z - pos.getZ()
+            );
+            if (index < 0) {
+                index = 0;
+            }
+            board.setOpenBoard(index);
+            int opened = index;
+            serverPlayer.openMenu(board, buf -> {
+                buf.writeBlockPos(pos);
+                buf.writeVarInt(opened);
+            });
         }
         return InteractionResult.CONSUME;
     }
@@ -115,13 +125,56 @@ public class BreadboardBlock extends BaseEntityBlock {
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         ItemStack stack = new ItemStack(ModItems.BREADBOARD.get());
-        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
-            BreadboardContents contents = BreadboardContents.from(board.state());
+        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board && board.boardCount() > 0) {
+            BreadboardContents contents = BreadboardContents.from(board.state(0));
             if (!contents.isEmpty()) {
                 stack.set(ModDataComponents.BREADBOARD_CONTENTS.get(), contents);
             }
         }
         return stack;
+    }
+
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board && board.boardCount() > 0) {
+            for (BreadboardBlockEntity.MountedBoard mounted : board.boards()) {
+                BlockPos support = pos.relative(mounted.attach.getOpposite());
+                if (!level.getBlockState(support).isFaceSturdy(level, support, mounted.attach)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        Direction attach = state.getValue(ATTACH);
+        BlockPos support = pos.relative(attach.getOpposite());
+        return level.getBlockState(support).isFaceSturdy(level, support, attach);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (level.getBlockEntity(pos) instanceof BreadboardBlockEntity board && board.boardCount() > 0) {
+            Direction attach = direction.getOpposite();
+            boolean supported = true;
+            for (BreadboardBlockEntity.MountedBoard mounted : board.boards()) {
+                if (mounted.attach == attach) {
+                    BlockPos support = pos.relative(mounted.attach.getOpposite());
+                    supported &= level.getBlockState(support).isFaceSturdy(level, support, mounted.attach);
+                }
+            }
+            if (!supported && level instanceof Level real && !real.isClientSide) {
+                board.dropUnsupported(attach);
+                if (board.boardCount() == 0) {
+                    return Blocks.AIR.defaultBlockState();
+                }
+            }
+            return state;
+        }
+        return !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState() : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+    }
+
+    @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        return level.isClientSide ? null : createTickerHelper(type, com.computerworks.registry.ModBlockEntities.BREADBOARD.get(), BreadboardBlockEntity::serverTick);
     }
 
     @Override

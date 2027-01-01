@@ -8,6 +8,7 @@ import com.computerworks.breadboard.BreadboardNetlist;
 import com.computerworks.breadboard.BreadboardSpec;
 import com.computerworks.breadboard.BreadboardState;
 import com.computerworks.breadboard.PlacedChip;
+import com.computerworks.breadboard.PlacedPart;
 import com.computerworks.component.CompiledChipComponent;
 import com.computerworks.menu.BreadboardMenu;
 import com.computerworks.network.BreadboardActionPayload;
@@ -28,6 +29,8 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
     private Tool tool = Tool.JUMPER;
     private int jumperColor;
     private int jumperStart = -1;
+    private int jumperStartBoard = -1;
+    private int viewBoard = -1;
     private String statusKey;
     private Button jumperButton;
     private Button eraserButton;
@@ -60,13 +63,7 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
         y += 18;
         eraserButton = addButton(panel, y, 108, "screen.computerworks.breadboard.eraser", () -> select(Tool.ERASER));
         y += 22;
-        for (int i = 0; i < BreadboardJumper.COLORS.length; i++) {
-            int color = i;
-            addRenderableWidget(Button.builder(Component.literal(" "), button -> jumperColor = color)
-                    .bounds(panel + (i % 3) * 36, y + (i / 3) * 18, 32, 16)
-                    .build());
-        }
-        y += 42;
+        y += 44;
         addButton(panel, y, 52, "screen.computerworks.undo", this::undo);
         addButton(panel + 56, y, 52, "screen.computerworks.redo", this::redo);
         refreshTools();
@@ -101,11 +98,11 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
     }
 
     private void undo() {
-        PacketDistributor.sendToServer(new BreadboardActionPayload(menu.getBlockPos(), BreadboardActionPayload.UNDO, 0, 0, 0));
+        PacketDistributor.sendToServer(new BreadboardActionPayload(menu.getBlockPos(), viewIndex(), BreadboardActionPayload.UNDO, 0, 0, 0));
     }
 
     private void redo() {
-        PacketDistributor.sendToServer(new BreadboardActionPayload(menu.getBlockPos(), BreadboardActionPayload.REDO, 0, 0, 0));
+        PacketDistributor.sendToServer(new BreadboardActionPayload(menu.getBlockPos(), viewIndex(), BreadboardActionPayload.REDO, 0, 0, 0));
     }
 
     @Override
@@ -141,7 +138,7 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
         int originY = topPos + metrics.boardY();
         int boardW = metrics.boardWidth();
         int boardH = metrics.boardHeight();
-        graphics.fill(originX - 2, originY, originX + boardW + 2, originY + boardH, 0xFFE6D7B0);
+        graphics.fill(originX - 10, originY, originX + boardW + 2, originY + boardH, 0xFFE6D7B0);
         graphics.fill(originX - 2, originY, originX + boardW + 2, originY + 1, 0xFFC03030);
         int blueTop = BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_MINUS, 0)) + pitch;
         graphics.fill(originX - 2, originY + blueTop, originX + boardW + 2, originY + blueTop + 1, 0xFF3050C0);
@@ -167,12 +164,12 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
         }
         for (int row = 0; row < BreadboardSpec.TERMINAL_ROWS; row++) {
             int y = originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.terminalHole(0, row));
-            graphics.drawString(font, String.valueOf(BreadboardSpec.ROW_LETTERS[row]), leftPos + 4, y, 0xFF3C2C1E, false);
+            graphics.drawString(font, String.valueOf(BreadboardSpec.ROW_LETTERS[row]), originX - 8, y, 0xFF3C2C1E, false);
         }
-        graphics.drawString(font, "+", leftPos + 4, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_PLUS, 0)), 0xFFB02020, false);
-        graphics.drawString(font, "-", leftPos + 4, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_MINUS, 0)), 0xFF2040A0, false);
-        graphics.drawString(font, "+", leftPos + 4, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_BOTTOM_PLUS, 0)), 0xFFB02020, false);
-        graphics.drawString(font, "-", leftPos + 4, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_BOTTOM_MINUS, 0)), 0xFF2040A0, false);
+        graphics.drawString(font, "+", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_PLUS, 0)), 0xFFB02020, false);
+        graphics.drawString(font, "-", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_TOP_MINUS, 0)), 0xFF2040A0, false);
+        graphics.drawString(font, "+", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_BOTTOM_PLUS, 0)), 0xFFB02020, false);
+        graphics.drawString(font, "-", originX - 8, originY + BreadboardLayout.holeTop(pitch, BreadboardSpec.railHole(BreadboardSpec.RAIL_BOTTOM_MINUS, 0)), 0xFF2040A0, false);
 
         int size = BreadboardLayout.holeSize(pitch);
         for (int hole = 0; hole < BreadboardSpec.HOLE_COUNT; hole++) {
@@ -186,6 +183,10 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
         for (PlacedChip chip : state.chips()) {
             drawChip(graphics, chip, 0xFF1A1A1A);
         }
+        for (PlacedPart part : state.parts()) {
+            drawPart(graphics, part);
+        }
+        drawBoardTabs(graphics);
         drawGhost(graphics, hover);
         for (BreadboardJumper jumper : state.jumpers()) {
             drawJumper(graphics, state, jumper);
@@ -212,6 +213,9 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
 
     private void drawGhost(GuiGraphics graphics, int hover) {
         ItemStack carried = menu.getCarried();
+        if (hover >= 0 && PlacedPart.kindOf(carried) != null) {
+            return;
+        }
         if (hover < 0 || !BreadboardState.isDip(carried) || carried.get(ModDataComponents.COMPILED_CHIP.get()) == null) {
             return;
         }
@@ -255,7 +259,7 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
 
     private void drawColorSwatches(GuiGraphics graphics) {
         int panel = leftPos + metrics.panelX();
-        int y = topPos + 22 + 18 * 2 + 22;
+        int y = topPos + 22 + 18 + 22;
         for (int i = 0; i < BreadboardJumper.COLORS.length; i++) {
             int x = panel + (i % 3) * 36;
             int sy = y + (i / 3) * 18;
@@ -295,33 +299,136 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
         if (button == 0 && hole >= 0 && getChildAt(mouseX, mouseY).isEmpty()) {
             statusKey = null;
             ItemStack carried = menu.getCarried();
-            if (!carried.isEmpty() && BreadboardState.isDip(carried)) {
+            if (!carried.isEmpty() && PlacedPart.kindOf(carried) != null) {
+                int seat = PlacedPart.kindOf(carried) == PlacedPart.Kind.SLIDE ? hole : BreadboardSpec.col(hole);
                 PacketDistributor.sendToServer(new BreadboardActionPayload(
-                        menu.getBlockPos(), BreadboardActionPayload.PLACE_CHIP, BreadboardSpec.col(hole), 0, 0));
+                        menu.getBlockPos(), viewIndex(), BreadboardActionPayload.PLACE_CHIP, seat, 0, 0));
                 return true;
             }
-            if (carried.isEmpty() && boardState().chipAt(hole) != null && tool != Tool.ERASER) {
+            if (!carried.isEmpty() && BreadboardState.isDip(carried)) {
                 PacketDistributor.sendToServer(new BreadboardActionPayload(
-                        menu.getBlockPos(), BreadboardActionPayload.PICKUP_CHIP, hole, 0, 0));
+                        menu.getBlockPos(), viewIndex(), BreadboardActionPayload.PLACE_CHIP, BreadboardSpec.col(hole), 0, 0));
+                return true;
+            }
+            if (carried.isEmpty() && boardState().partAt(hole) != null && tool != Tool.ERASER) {
+                PacketDistributor.sendToServer(new BreadboardActionPayload(
+                        menu.getBlockPos(), viewIndex(), BreadboardActionPayload.TOGGLE, hole, 0, 0));
+                return true;
+            }
+            if (carried.isEmpty() && (boardState().chipAt(hole) != null || boardState().partAt(hole) != null) && tool != Tool.ERASER && tool != Tool.JUMPER) {
+                PacketDistributor.sendToServer(new BreadboardActionPayload(
+                        menu.getBlockPos(), viewIndex(), BreadboardActionPayload.PICKUP_CHIP, hole, 0, 0));
                 return true;
             }
             if (tool == Tool.ERASER) {
                 PacketDistributor.sendToServer(new BreadboardActionPayload(
-                        menu.getBlockPos(), BreadboardActionPayload.REMOVE_HOLE, hole, 0, 0));
+                        menu.getBlockPos(), viewIndex(), BreadboardActionPayload.REMOVE_HOLE, hole, 0, 0));
                 return true;
             }
             if (tool == Tool.JUMPER && carried.isEmpty()) {
                 if (jumperStart < 0) {
                     jumperStart = hole;
+                    jumperStartBoard = viewIndex();
+                } else if (jumperStartBoard == viewIndex()) {
+                    PacketDistributor.sendToServer(new BreadboardActionPayload(
+                            menu.getBlockPos(), viewIndex(), BreadboardActionPayload.ADD_JUMPER, jumperStart, hole, jumperColor));
+                    jumperStart = -1;
+                    jumperStartBoard = -1;
                 } else {
                     PacketDistributor.sendToServer(new BreadboardActionPayload(
-                            menu.getBlockPos(), BreadboardActionPayload.ADD_JUMPER, jumperStart, hole, jumperColor));
+                            menu.getBlockPos(), jumperStartBoard, BreadboardActionPayload.ADD_CROSS, jumperStart, hole, viewIndex() | (jumperColor << 8)));
                     jumperStart = -1;
+                    jumperStartBoard = -1;
                 }
                 return true;
             }
         }
+        if (button == 0 && clickSwatch(mouseX, mouseY)) {
+            return true;
+        }
+        if (button == 0 && clickTab(mouseX, mouseY)) {
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean clickSwatch(double mouseX, double mouseY) {
+        int panel = leftPos + metrics.panelX();
+        int y = topPos + 22 + 18 + 22;
+        for (int i = 0; i < BreadboardJumper.COLORS.length; i++) {
+            int x = panel + (i % 3) * 36;
+            int sy = y + (i / 3) * 18;
+            if (mouseX >= x && mouseX < x + 32 && mouseY >= sy && mouseY < sy + 16) {
+                jumperColor = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean clickTab(double mouseX, double mouseY) {
+        int count = boardCount();
+        if (count <= 1) {
+            return false;
+        }
+        int y = topPos + metrics.invTop() - 28;
+        for (int i = 0; i < count; i++) {
+            int x = leftPos + 8 + i * 36;
+            if (mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + 12) {
+                viewBoard = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void drawBoardTabs(GuiGraphics graphics) {
+        int count = boardCount();
+        if (count <= 1) {
+            return;
+        }
+        int y = topPos + metrics.invTop() - 28;
+        for (int i = 0; i < count; i++) {
+            int x = leftPos + 8 + i * 36;
+            graphics.fill(x, y, x + 32, y + 12, i == viewIndex() ? 0xFF5A4632 : 0xFF2A2118);
+            graphics.drawString(font, Integer.toString(i + 1), x + 12, y + 2, 0xFFE8D7B0, false);
+        }
+    }
+
+    private void drawPart(GuiGraphics graphics, PlacedPart part) {
+        int[] holes = part.holes();
+        if (holes == null) {
+            return;
+        }
+        int pitch = metrics.pitch();
+        int color = part.kind() == PlacedPart.Kind.SLIDE ? 0xFFB0B4BA : 0xFFB02020;
+        int x0 = leftPos + metrics.boardX() + BreadboardLayout.holeLeft(pitch, holes[0]);
+        int y0 = topPos + metrics.boardY() + BreadboardLayout.holeTop(pitch, holes[0]);
+        int x1 = leftPos + metrics.boardX() + BreadboardLayout.holeLeft(pitch, holes[holes.length - 1]) + BreadboardLayout.holeSize(pitch);
+        int y1 = topPos + metrics.boardY() + BreadboardLayout.holeTop(pitch, holes[holes.length - 1]) + BreadboardLayout.holeSize(pitch);
+        graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), color);
+        if (part.kind() != PlacedPart.Kind.SLIDE) {
+            int half = part.packagePins() / 2;
+            for (int i = 0; i < half; i++) {
+                int hx = leftPos + metrics.boardX() + BreadboardLayout.holeLeft(pitch, holes[i]);
+                int hy = topPos + metrics.boardY() + BreadboardLayout.holeTop(pitch, holes[i]) + (part.leverOn(i) ? 0 : pitch / 2);
+                graphics.fill(hx, hy, hx + 3, hy + 3, 0xFFF2F2F2);
+            }
+        }
+    }
+
+    private int viewIndex() {
+        return viewBoard < 0 ? menu.boardIndex() : viewBoard;
+    }
+
+    private int boardCount() {
+        if (minecraft == null || minecraft.level == null) {
+            return 1;
+        }
+        if (minecraft.level.getBlockEntity(menu.getBlockPos()) instanceof BreadboardBlockEntity board) {
+            return Math.max(1, board.boardCount());
+        }
+        return 1;
     }
 
     @Override
@@ -342,7 +449,7 @@ public class BreadboardScreen extends AbstractContainerScreen<BreadboardMenu> {
             return new BreadboardState();
         }
         if (minecraft.level.getBlockEntity(menu.getBlockPos()) instanceof BreadboardBlockEntity board) {
-            return board.state();
+            return board.state(viewIndex());
         }
         return new BreadboardState();
     }

@@ -171,10 +171,23 @@ public final class ChipNetlistAnalyzer {
                     warnings.add(new DrcWarning(DrcCode.SHORTED_CHANNEL, x, y));
                 }
                 int gateNet = net(layout, nets, GATE, x, y);
-                if (gateNet < 0 || !pinNets.contains(gateNet)) {
-                    warnings.add(new DrcWarning(DrcCode.FLOATING_GATE, x, y));
-                }
                 transistors.add(new Transistor(type, x, y, axis, terminalA, terminalB, gateNet));
+            }
+        }
+
+        Set<Integer> drivenNets = new HashSet<>(pinNets);
+        for (Transistor transistor : transistors) {
+            if (transistor.terminalA() >= 0) {
+                drivenNets.add(transistor.terminalA());
+            }
+            if (transistor.terminalB() >= 0) {
+                drivenNets.add(transistor.terminalB());
+            }
+        }
+        for (Transistor transistor : transistors) {
+            int gateNet = transistor.gateNet();
+            if (gateNet < 0 || !drivenNets.contains(gateNet)) {
+                warnings.add(new DrcWarning(DrcCode.FLOATING_GATE, transistor.x(), transistor.y()));
             }
         }
 

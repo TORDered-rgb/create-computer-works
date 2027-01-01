@@ -1,8 +1,11 @@
 package com.computerworks.blueprint;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * Switch-level four-state evaluator.
@@ -27,6 +30,101 @@ public final class ChipLogicSimulator {
         this.blockNote = new String[netlist.netCount()];
         drives.keySet().removeIf(key -> this.layout.pin(unpackX(key), unpackY(key)) == null);
         settle();
+        powerUp(System.nanoTime());
+    }
+
+    /**
+     * Feedback loops that stay at Z or X after a normal settle get a random 0 or 1,
+     * then settle again. Nodes that are not in a loop stay Z.
+     */
+    public void powerUp(long seed) {
+        netState = filled(netlist.netCount(), LogicState.Z);
+        settleQuiet();
+        boolean[] loop = loopNets();
+        if (settleQuiet() && !unresolvedLoop(loop)) {
+            return;
+        }
+        Random random = new Random(seed);
+        for (int attempt = 0; attempt < 32; attempt++) {
+            netState = filled(netlist.netCount(), LogicState.Z);
+            settle();
+            if (!unresolvedLoop(loop)) {
+                return;
+            }
+            boolean preferOne = ((seed + attempt) & 1L) == 0L;
+            boolean first = true;
+            for (int net = 0; net < netState.length; net++) {
+                if (netState[net] == LogicState.Z || netState[net] == LogicState.X) {
+                    boolean one = first ? preferOne : random.nextBoolean();
+                    first = false;
+                    netState[net] = one ? LogicState.ONE : LogicState.ZERO;
+                }
+            }
+            if (settleQuiet() && !unresolvedLoop(loop)) {
+                return;
+            }
+        }
+    }
+
+    private boolean settleQuiet() {
+        for (int i = 0; i < 8; i++) {
+            if (step()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean unresolvedLoop(boolean[] loop) {
+        for (int net = 0; net < netState.length; net++) {
+            if (loop[net] && (netState[net] == LogicState.Z || netState[net] == LogicState.X)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean[] loopNets() {
+        int nets = netlist.netCount();
+        List<List<Integer>> edges = new ArrayList<>();
+        for (int i = 0; i < nets; i++) {
+            edges.add(new ArrayList<>());
+        }
+        for (Transistor transistor : netlist.transistors()) {
+            int gate = transistor.gateNet();
+            if (gate < 0 || gate >= nets) {
+                continue;
+            }
+            if (transistor.terminalA() >= 0 && transistor.terminalA() < nets) {
+                edges.get(gate).add(transistor.terminalA());
+            }
+            if (transistor.terminalB() >= 0 && transistor.terminalB() < nets) {
+                edges.get(gate).add(transistor.terminalB());
+            }
+        }
+        boolean[] loop = new boolean[nets];
+        for (int start = 0; start < nets; start++) {
+            if (reaches(start, start, edges, new boolean[nets], true)) {
+                loop[start] = true;
+            }
+        }
+        return loop;
+    }
+
+    private static boolean reaches(int start, int node, List<List<Integer>> edges, boolean[] seen, boolean first) {
+        if (!first && node == start) {
+            return true;
+        }
+        if (!first && seen[node]) {
+            return false;
+        }
+        seen[node] = true;
+        for (int next : edges.get(node)) {
+            if (next == start || reaches(start, next, edges, seen, false)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public ChipLayout layout() {

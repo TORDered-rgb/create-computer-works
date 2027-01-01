@@ -41,6 +41,7 @@ public class ComputerWorks {
         modBus.addListener(this::registerPayloads);
         modBus.addListener(this::registerCapabilities);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener(this::onBreadboardBreak);
         if (ModList.get().isLoaded("powergrid")) {
             try {
                 Class.forName("com.computerworks.powergrid.PowerGridIntegration")
@@ -70,6 +71,49 @@ public class ComputerWorks {
             TemplateLibraryData data = TemplateLibraryData.get(player.server);
             PacketDistributor.sendToPlayer(player, new TemplateLibraryPayload(data.bytes(player.getUUID())));
         }
+    }
+
+    private void onBreadboardBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (!(event.getLevel().getBlockEntity(event.getPos()) instanceof com.computerworks.blockentity.BreadboardBlockEntity board)) {
+            return;
+        }
+        if (board.boardCount() <= 1) {
+            return;
+        }
+        net.minecraft.world.phys.Vec3 eye = event.getPlayer().getEyePosition();
+        net.minecraft.world.phys.Vec3 look = event.getPlayer().getViewVector(1.0F);
+        int best = -1;
+        double bestDist = Double.MAX_VALUE;
+        for (int i = 0; i < board.boardCount(); i++) {
+            com.computerworks.breadboard.BreadboardMount.Box box = board.boards().get(i).box();
+            double dist = rayBox(eye, look, event.getPos(), box);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            best = 0;
+        }
+        event.setCanceled(true);
+        if (!event.getLevel().isClientSide()) {
+            board.removeBoard(best);
+        }
+    }
+
+    private static double rayBox(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 look, net.minecraft.core.BlockPos pos, com.computerworks.breadboard.BreadboardMount.Box box) {
+        double best = Double.MAX_VALUE;
+        for (int step = 0; step <= 32; step++) {
+            double t = step * 0.2;
+            double x = (eye.x + look.x * t - pos.getX()) * 16.0;
+            double y = (eye.y + look.y * t - pos.getY()) * 16.0;
+            double z = (eye.z + look.z * t - pos.getZ()) * 16.0;
+            if (box.contains(x, y, z)) {
+                return t;
+            }
+            best = Math.min(best, box.distanceSq(x, y, z) + t);
+        }
+        return best > 8 ? Double.MAX_VALUE : best;
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {

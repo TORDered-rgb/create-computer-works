@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    "ICI",
+    " K "
+  ],
+  "key": {
+    "N": { "item": "minecraft:iron_nugget" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "C": { "item": "minecraft:copper_ingot" },
+    "K": { "item": "minecraft:dried_kelp" }
+  },
+  "result": {
+    "id": "computerworks:slide_switch",
+    "count": 1
+  }
+}

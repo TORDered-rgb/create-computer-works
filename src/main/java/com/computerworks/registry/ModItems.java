@@ -65,6 +65,19 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, DipChipItem> DIP_CHIP = registerDip(28);
 
+    public static final DeferredHolder<Item, TooltipItem> DIP_SWITCH_4 = ITEMS.register(
+            "dip_switch_4",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.computerworks.dip_switch")
+    );
+    public static final DeferredHolder<Item, TooltipItem> DIP_SWITCH_8 = ITEMS.register(
+            "dip_switch_8",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.computerworks.dip_switch")
+    );
+    public static final DeferredHolder<Item, TooltipItem> SLIDE_SWITCH = ITEMS.register(
+            "slide_switch",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.computerworks.slide_switch")
+    );
+
     static {
         for (int pins = 2; pins <= 26; pins += 2) {
             DIP_CHIPS.put(pins, registerDip(pins));

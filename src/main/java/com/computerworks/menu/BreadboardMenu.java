@@ -18,21 +18,23 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class BreadboardMenu extends AbstractContainerMenu {
     private final BlockPos blockPos;
+    private final int boardIndex;
     private final ContainerLevelAccess access;
     private final int invLeft;
     private final int invTop;
 
-    public BreadboardMenu(int containerId, Inventory playerInventory, BreadboardBlockEntity board) {
-        this(containerId, playerInventory, board.getBlockPos(), BreadboardLayout.preferred());
+    public BreadboardMenu(int containerId, Inventory playerInventory, BreadboardBlockEntity board, int boardIndex) {
+        this(containerId, playerInventory, board.getBlockPos(), boardIndex, BreadboardLayout.preferred());
     }
 
     public BreadboardMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
-        this(containerId, playerInventory, buf.readBlockPos(), BreadboardLayout.preferred());
+        this(containerId, playerInventory, buf.readBlockPos(), buf.readVarInt(), BreadboardLayout.preferred());
     }
 
-    private BreadboardMenu(int containerId, Inventory playerInventory, BlockPos pos, BreadboardLayout.Metrics metrics) {
+    private BreadboardMenu(int containerId, Inventory playerInventory, BlockPos pos, int boardIndex, BreadboardLayout.Metrics metrics) {
         super(ModMenus.BREADBOARD.get(), containerId);
         this.blockPos = pos;
+        this.boardIndex = boardIndex;
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
         this.invLeft = metrics.invLeft();
         this.invTop = metrics.invTop();
@@ -50,6 +52,10 @@ public class BreadboardMenu extends AbstractContainerMenu {
         return blockPos;
     }
 
+    public int boardIndex() {
+        return boardIndex;
+    }
+
     public int invLeft() {
         return invLeft;
     }
@@ -65,12 +71,16 @@ public class BreadboardMenu extends AbstractContainerMenu {
 
     public BreadboardState state(Player player) {
         BreadboardBlockEntity board = board(player);
-        return board == null ? new BreadboardState() : board.state();
+        return board == null ? new BreadboardState() : board.state(boardIndex);
     }
 
     @Override
     public boolean stillValid(Player player) {
-        return stillValid(access, player, ModBlocks.BREADBOARD.get());
+        if (!stillValid(access, player, ModBlocks.BREADBOARD.get())) {
+            return false;
+        }
+        BreadboardBlockEntity board = board(player);
+        return board != null && board.board(boardIndex) != null;
     }
 
     @Override

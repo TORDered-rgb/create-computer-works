@@ -33,21 +33,46 @@ public class BreadboardItem extends BlockItem {
         }
         BlockPos pos = context.getClickedPos();
         if (context.getLevel().getBlockEntity(pos) instanceof BreadboardBlockEntity board) {
-            Direction face = context.getClickedFace();
-            Direction facing = context.getHorizontalDirection();
-            Vec3 hit = context.getClickLocation();
-            double[] uv = faceUv(face, hit, pos);
-            boolean alongU = face.getAxis() == Direction.Axis.Y
-                    ? facing.getAxis() == Direction.Axis.X
-                    : facing.getAxis() != face.getAxis();
-            BreadboardMount.Offset offset = BreadboardMount.snap(uv[0], uv[1], alongU);
-            board.setMount(offset.u(), offset.v());
-            BreadboardContents contents = context.getItemInHand().get(ModDataComponents.BREADBOARD_CONTENTS.get());
-            if (contents != null) {
-                board.restore(contents);
-            }
+            mountNew(board, context.getClickedFace(), context.getHorizontalDirection(), context.getClickLocation(), pos, context.getItemInHand());
         }
         return result;
+    }
+
+    public InteractionResult placeOnBoard(net.minecraft.world.entity.player.Player player, net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof BreadboardBlockEntity board)) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        ItemStack stack = player.getItemInHand(hand);
+        Direction face = hit.getDirection();
+        Direction facing = player.getDirection();
+        if (!addMounted(board, face, facing, hit.getLocation(), pos, stack)) {
+            return InteractionResult.FAIL;
+        }
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    private static void mountNew(BreadboardBlockEntity board, Direction face, Direction facing, Vec3 hit, BlockPos pos, ItemStack stack) {
+        double[] uv = faceUv(face, hit, pos);
+        boolean alongU = BreadboardMount.alongU(face, facing);
+        BreadboardMount.Offset offset = BreadboardMount.snap(uv[0], uv[1], alongU);
+        board.setMount(offset.u(), offset.v());
+        BreadboardContents contents = stack.get(ModDataComponents.BREADBOARD_CONTENTS.get());
+        if (contents != null) {
+            board.restore(contents);
+        }
+    }
+
+    private static boolean addMounted(BreadboardBlockEntity board, Direction face, Direction facing, Vec3 hit, BlockPos pos, ItemStack stack) {
+        double[] uv = faceUv(face, hit, pos);
+        boolean alongU = BreadboardMount.alongU(face, facing);
+        BreadboardMount.Offset offset = BreadboardMount.snap(uv[0], uv[1], alongU);
+        return board.addBoard(face, facing, offset.u(), offset.v(), stack.get(ModDataComponents.BREADBOARD_CONTENTS.get()));
     }
 
     private static double[] faceUv(Direction face, Vec3 hit, BlockPos pos) {

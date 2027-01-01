@@ -204,7 +204,7 @@ public final class CompiledChip {
         public void powerUp(long seed) {
             losePower();
             settleUntilQuiet();
-            if (!chip.sequential || (stable() && quiescent())) {
+            if ((!chip.sequential && !outputsUnresolved()) || (stable() && quiescent() && !outputsUnresolved())) {
                 return;
             }
             Random random = new Random(seed);
@@ -238,6 +238,21 @@ public final class CompiledChip {
 
         private boolean quiescent() {
             return Arrays.equals(evaluatePass(), netState);
+        }
+
+        private boolean outputsUnresolved() {
+            boolean sawOutput = false;
+            for (int slot = 0; slot < chip.pinCount(); slot++) {
+                if (PinType.byId(chip.pinType[slot] & 0xFF) != PinType.OUTPUT) {
+                    continue;
+                }
+                sawOutput = true;
+                LogicState state = packageState(chip.pinPackage[slot]);
+                if (state != LogicState.ONE && state != LogicState.ZERO) {
+                    return true;
+                }
+            }
+            return !sawOutput && chip.sequential;
         }
 
         private boolean stable() {

@@ -1,11 +1,14 @@
 package com.computerworks.blockentity;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 import com.computerworks.block.BreadboardBlock;
 import com.computerworks.breadboard.BreadboardMount;
 import com.computerworks.breadboard.BreadboardState;
+import com.computerworks.breadboard.CrossJumper;
 import com.computerworks.component.BreadboardContents;
 import com.computerworks.menu.BreadboardMenu;
 import com.computerworks.registry.ModBlockEntities;
@@ -16,6 +19,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -32,74 +37,171 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BreadboardBlockEntity extends BlockEntity implements MenuProvider {
-    private final BreadboardState state = new BreadboardState();
-    private final Deque<BreadboardState> undo = new ArrayDeque<>();
-    private final Deque<BreadboardState> redo = new ArrayDeque<>();
-    private int offsetU;
-    private int offsetV;
+    private final List<MountedBoard> boards = new ArrayList<>();
+    private final List<CrossJumper> links = new ArrayList<>();
+    private int openBoard;
     private boolean dropped;
+    private int simTicks;
 
     public BreadboardBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.BREADBOARD.get(), pos, blockState);
     }
 
+    public List<MountedBoard> boards() {
+        return List.copyOf(boards);
+    }
+
+    public int boardCount() {
+        return boards.size();
+    }
+
+    public MountedBoard board(int index) {
+        if (index < 0 || index >= boards.size()) {
+            return null;
+        }
+        return boards.get(index);
+    }
+
     public BreadboardState state() {
-        return state;
+        return state(0);
+    }
+
+    public BreadboardState state(int index) {
+        MountedBoard board = board(index);
+        return board == null ? new BreadboardState() : board.state;
+    }
+
+    public List<CrossJumper> links() {
+        return List.copyOf(links);
     }
 
     public int offsetU() {
-        return offsetU;
+        return boards.isEmpty() ? 0 : boards.get(0).offsetU;
     }
 
     public int offsetV() {
-        return offsetV;
+        return boards.isEmpty() ? 0 : boards.get(0).offsetV;
     }
 
+    public void setOpenBoard(int index) {
+        this.openBoard = index;
+    }
+
+    public int openBoard() {
+        return openBoard;
+    }
+
+    /** Place the first board after the block item lands. */
     public void setMount(int offsetU, int offsetV) {
-        this.offsetU = offsetU;
-        this.offsetV = offsetV;
+        BlockState state = getBlockState();
+        if (boards.isEmpty()) {
+            addBoard(state.getValue(BreadboardBlock.ATTACH), state.getValue(BreadboardBlock.FACING), offsetU, offsetV, null);
+        } else {
+            boards.get(0).offsetU = offsetU;
+            boards.get(0).offsetV = offsetV;
+            markUpdated();
+        }
+    }
+
+    public boolean addBoard(Direction attach, Direction facing, int offsetU, int offsetV, BreadboardContents contents) {
+        if (!BreadboardMount.fits(offsetU, offsetV, BreadboardMount.alongU(attach, facing))) {
+            return false;
+        }
+        BreadboardMount.Box box = BreadboardMount.box(attach, facing, offsetU, offsetV);
+        for (MountedBoard board : boards) {
+            if (board.box().overlaps(box)) {
+                return false;
+            }
+        }
+        MountedBoard board = new MountedBoard(attach, facing, offsetU, offsetV);
+        if (contents != null) {
+            board.state.loadContents(contents);
+        }
+        boards.add(board);
         markUpdated();
+        return true;
     }
 
     public void restore(BreadboardContents contents) {
-        state.loadContents(contents);
+        if (boards.isEmpty()) {
+            BlockState state = getBlockState();
+            addBoard(state.getValue(BreadboardBlock.ATTACH), state.getValue(BreadboardBlock.FACING), 2, 6, contents);
+            return;
+        }
+        boards.get(0).state.loadContents(contents);
         markUpdated();
     }
 
-    public void pushUndo() {
-        pushUndoFrom(state.copy());
-    }
-
-    public void pushUndoFrom(BreadboardState snapshot) {
-        undo.push(snapshot);
-        while (undo.size() > 64) {
-            undo.removeLast();
+    public int boardAt(double localX, double localY, double localZ) {
+        double x = localX * 16.0;
+        double y = localY * 16.0;
+        double z = localZ * 16.0;
+        int best = -1;
+        double bestDist = Double.MAX_VALUE;
+        for (int i = 0; i < boards.size(); i++) {
+            BreadboardMount.Box box = boards.get(i).box();
+            if (box.contains(x, y, z)) {
+                return i;
+            }
+            double dist = box.distanceSq(x, y, z);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
         }
-        redo.clear();
+        return bestDist <= 2.25 ? best : -1;
     }
 
-    public boolean undo() {
-        if (undo.isEmpty()) {
+    public boolean adjacent(int a, int b) {
+        MountedBoard left = board(a);
+        MountedBoard right = board(b);
+        return left != null && right != null && left.box().adjacent(right.box());
+    }
+
+    public boolean addLink(CrossJumper link) {
+        if (board(link.boardA()) == null || board(link.boardB()) == null || !adjacent(link.boardA(), link.boardB())) {
             return false;
         }
-        redo.push(state.copy());
-        restoreSnapshot(undo.pop());
-        return true;
-    }
-
-    public boolean redo() {
-        if (redo.isEmpty()) {
-            return false;
+        for (CrossJumper existing : links) {
+            if (existing.touches(link.boardA(), link.holeA()) && existing.touches(link.boardB(), link.holeB())) {
+                return false;
+            }
         }
-        undo.push(state.copy());
-        restoreSnapshot(redo.pop());
-        return true;
-    }
-
-    private void restoreSnapshot(BreadboardState snapshot) {
-        CompoundTag tag = snapshot.save(level.registryAccess());
-        state.load(tag, level.registryAccess());
+        links.add(link);
         markUpdated();
+        return true;
+    }
+
+    public boolean removeLinkAt(int board, int hole) {
+        boolean removed = links.removeIf(link -> link.touches(board, hole));
+        if (removed) {
+            markUpdated();
+        }
+        return removed;
+    }
+
+    public void pushUndo(int index) {
+        MountedBoard board = board(index);
+        if (board != null) {
+            board.pushUndo(board.state.copy());
+        }
+    }
+
+    public void pushUndoFrom(int index, BreadboardState snapshot) {
+        MountedBoard board = board(index);
+        if (board != null) {
+            board.pushUndo(snapshot);
+        }
+    }
+
+    public boolean undo(int index) {
+        MountedBoard board = board(index);
+        return board != null && board.undo(level == null ? null : level.registryAccess());
+    }
+
+    public boolean redo(int index) {
+        MountedBoard board = board(index);
+        return board != null && board.redo(level == null ? null : level.registryAccess());
     }
 
     public void markUpdated() {
@@ -114,89 +216,161 @@ public class BreadboardBlockEntity extends BlockEntity implements MenuProvider {
             return;
         }
         dropped = true;
+        for (int i = 0; i < boards.size(); i++) {
+            dropBoard(i, false);
+        }
+        boards.clear();
+        links.clear();
+    }
+
+    /** Remove one board and drop it with its components. Returns true when the block should stay. */
+    public boolean removeBoard(int index) {
+        if (index < 0 || index >= boards.size() || level == null || level.isClientSide) {
+            return boards.size() > 1;
+        }
+        dropBoard(index, true);
+        boards.remove(index);
+        int removed = index;
+        links.removeIf(link -> link.boardA() == removed || link.boardB() == removed);
+        for (int i = 0; i < links.size(); i++) {
+            CrossJumper link = links.get(i);
+            int a = link.boardA() > removed ? link.boardA() - 1 : link.boardA();
+            int b = link.boardB() > removed ? link.boardB() - 1 : link.boardB();
+            links.set(i, new CrossJumper(a, link.holeA(), b, link.holeB(), link.color()));
+        }
+        if (boards.isEmpty()) {
+            return false;
+        }
+        markUpdated();
+        return true;
+    }
+
+    private void dropBoard(int index, boolean single) {
+        MountedBoard board = boards.get(index);
         ItemStack stack = new ItemStack(ModItems.BREADBOARD.get());
-        BreadboardContents contents = BreadboardContents.from(state);
+        BreadboardContents contents = BreadboardContents.from(board.state);
         if (!contents.isEmpty()) {
             stack.set(ModDataComponents.BREADBOARD_CONTENTS.get(), contents);
         }
-        state.takeAllChips();
+        board.state.takeAllChips();
         Block.popResource(level, worldPosition, stack);
+        if (single) {
+            markUpdated();
+        }
+    }
+
+    public void dropUnsupported(Direction brokenFace) {
+        for (int i = boards.size() - 1; i >= 0; i--) {
+            if (boards.get(i).attach == brokenFace) {
+                if (!removeBoard(i) && level != null) {
+                    level.removeBlock(worldPosition, false);
+                    return;
+                }
+            }
+        }
     }
 
     public VoxelShape shape(BlockState state) {
-        return shapeFor(state, offsetU, offsetV);
+        if (boards.isEmpty()) {
+            return defaultShape(state);
+        }
+        VoxelShape shape = Shapes.empty();
+        for (MountedBoard board : boards) {
+            BreadboardMount.Box box = board.box();
+            shape = Shapes.or(shape, Block.box(box.x0(), box.y0(), box.z0(), box.x1(), box.y1(), box.z1()));
+        }
+        return shape;
     }
 
     public static VoxelShape defaultShape(BlockState state) {
-        return shapeFor(state, 5, 7);
-    }
-
-    private static VoxelShape shapeFor(BlockState state, int u, int v) {
         Direction attach = state.getValue(BreadboardBlock.ATTACH);
         Direction facing = state.getValue(BreadboardBlock.FACING);
-        boolean alongFacing = facing.getAxis() == Direction.Axis.Z;
-        // Map face U/V into block XYZ. Thickness is 0.5 px.
-        double thickness = 0.5;
-        return switch (attach) {
-            case UP -> boxOnFloor(u, v, facing, thickness);
-            case DOWN -> boxOnCeiling(u, v, facing, thickness);
-            default -> boxOnWall(attach, u, v, facing, thickness);
-        };
+        boolean along = BreadboardMount.alongU(attach, facing);
+        BreadboardMount.Offset offset = BreadboardMount.snap(8, 8, along);
+        BreadboardMount.Box box = BreadboardMount.box(attach, facing, offset.u(), offset.v());
+        return Block.box(box.x0(), box.y0(), box.z0(), box.x1(), box.y1(), box.z1());
     }
 
-    private static VoxelShape boxOnFloor(int u, int v, Direction facing, double thickness) {
-        boolean lengthZ = facing.getAxis() == Direction.Axis.Z;
-        int sizeX = lengthZ ? BreadboardMount.WIDTH : BreadboardMount.LENGTH;
-        int sizeZ = lengthZ ? BreadboardMount.LENGTH : BreadboardMount.WIDTH;
-        return Block.box(u, 0, v, u + sizeX, thickness, v + sizeZ);
-    }
-
-    private static VoxelShape boxOnCeiling(int u, int v, Direction facing, double thickness) {
-        boolean lengthZ = facing.getAxis() == Direction.Axis.Z;
-        int sizeX = lengthZ ? BreadboardMount.WIDTH : BreadboardMount.LENGTH;
-        int sizeZ = lengthZ ? BreadboardMount.LENGTH : BreadboardMount.WIDTH;
-        return Block.box(u, 16 - thickness, v, u + sizeX, 16, v + sizeZ);
-    }
-
-    private static VoxelShape boxOnWall(Direction attach, int u, int v, Direction facing, double thickness) {
-        // u runs horizontally across the wall, v runs vertically.
-        boolean lengthHorizontal = facing.getAxis() != attach.getAxis() && facing.getAxis() != Direction.Axis.Y;
-        int sizeU = lengthHorizontal ? BreadboardMount.LENGTH : BreadboardMount.WIDTH;
-        int sizeV = lengthHorizontal ? BreadboardMount.WIDTH : BreadboardMount.LENGTH;
-        double x0;
-        double x1;
-        double z0;
-        double z1;
-        if (attach.getAxis() == Direction.Axis.Z) {
-            x0 = u;
-            x1 = u + sizeU;
-            z0 = attach == Direction.SOUTH ? 0 : 16 - thickness;
-            z1 = attach == Direction.SOUTH ? thickness : 16;
-        } else {
-            z0 = u;
-            z1 = u + sizeU;
-            x0 = attach == Direction.EAST ? 0 : 16 - thickness;
-            x1 = attach == Direction.EAST ? thickness : 16;
-        }
-        return Block.box(x0, v, z0, x1, v + sizeV, z1);
+    public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, BreadboardBlockEntity board) {
+        board.simTicks++;
+        // Four sub-steps per game tick, shared by every board linked in this block.
+        com.computerworks.breadboard.BreadboardSimulator.step(board);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put("Board", state.save(registries));
-        tag.putInt("OffU", offsetU);
-        tag.putInt("OffV", offsetV);
+        ListTag list = new ListTag();
+        for (MountedBoard board : boards) {
+            CompoundTag boardTag = new CompoundTag();
+            boardTag.putString("Attach", board.attach.getName());
+            boardTag.putString("Facing", board.facing.getName());
+            boardTag.putInt("OffU", board.offsetU);
+            boardTag.putInt("OffV", board.offsetV);
+            boardTag.put("Board", board.state.save(registries));
+            list.add(boardTag);
+        }
+        tag.put("Boards", list);
+        ListTag linkTags = new ListTag();
+        for (CrossJumper link : links) {
+            CompoundTag linkTag = new CompoundTag();
+            linkTag.putInt("A", link.boardA());
+            linkTag.putInt("HA", link.holeA());
+            linkTag.putInt("B", link.boardB());
+            linkTag.putInt("HB", link.holeB());
+            linkTag.putInt("Color", link.color());
+            linkTags.add(linkTag);
+        }
+        tag.put("Links", linkTags);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains("Board")) {
-            state.load(tag.getCompound("Board"), registries);
+        boards.clear();
+        links.clear();
+        if (tag.contains("Boards")) {
+            ListTag list = tag.getList("Boards", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag boardTag = list.getCompound(i);
+                Direction attach = Direction.byName(boardTag.getString("Attach"));
+                Direction facing = Direction.byName(boardTag.getString("Facing"));
+                if (attach == null) {
+                    attach = Direction.UP;
+                }
+                if (facing == null || facing.getAxis() == Direction.Axis.Y) {
+                    facing = Direction.NORTH;
+                }
+                MountedBoard board = new MountedBoard(attach, facing, boardTag.getInt("OffU"), boardTag.getInt("OffV"));
+                board.state.load(boardTag.getCompound("Board"), registries);
+                boards.add(board);
+            }
+        } else if (tag.contains("Board")) {
+            BlockState state = getBlockState();
+            MountedBoard board = new MountedBoard(
+                    state.getValue(BreadboardBlock.ATTACH),
+                    state.getValue(BreadboardBlock.FACING),
+                    tag.getInt("OffU"),
+                    tag.getInt("OffV")
+            );
+            board.state.load(tag.getCompound("Board"), registries);
+            boards.add(board);
         }
-        offsetU = tag.getInt("OffU");
-        offsetV = tag.getInt("OffV");
+        ListTag linkTags = tag.getList("Links", Tag.TAG_COMPOUND);
+        for (int i = 0; i < linkTags.size(); i++) {
+            CompoundTag linkTag = linkTags.getCompound(i);
+            try {
+                links.add(new CrossJumper(
+                        linkTag.getInt("A"),
+                        linkTag.getInt("HA"),
+                        linkTag.getInt("B"),
+                        linkTag.getInt("HB"),
+                        linkTag.getInt("Color")
+                ));
+            } catch (IllegalArgumentException ignored) {
+                // Skip a corrupt cross-board jumper.
+            }
+        }
     }
 
     @Override
@@ -218,6 +392,53 @@ public class BreadboardBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
-        return new BreadboardMenu(containerId, inventory, this);
+        return new BreadboardMenu(containerId, inventory, this, openBoard);
+    }
+
+    public static final class MountedBoard {
+        public final Direction attach;
+        public final Direction facing;
+        public int offsetU;
+        public int offsetV;
+        public final BreadboardState state = new BreadboardState();
+        private final Deque<BreadboardState> undo = new ArrayDeque<>();
+        private final Deque<BreadboardState> redo = new ArrayDeque<>();
+
+        MountedBoard(Direction attach, Direction facing, int offsetU, int offsetV) {
+            this.attach = attach;
+            this.facing = facing;
+            this.offsetU = offsetU;
+            this.offsetV = offsetV;
+        }
+
+        public BreadboardMount.Box box() {
+            return BreadboardMount.box(attach, facing, offsetU, offsetV);
+        }
+
+        void pushUndo(BreadboardState snapshot) {
+            undo.push(snapshot);
+            while (undo.size() > 64) {
+                undo.removeLast();
+            }
+            redo.clear();
+        }
+
+        boolean undo(HolderLookup.Provider registries) {
+            if (undo.isEmpty() || registries == null) {
+                return false;
+            }
+            redo.push(state.copy());
+            state.load(undo.pop().save(registries), registries);
+            return true;
+        }
+
+        boolean redo(HolderLookup.Provider registries) {
+            if (redo.isEmpty() || registries == null) {
+                return false;
+            }
+            undo.push(state.copy());
+            state.load(redo.pop().save(registries), registries);
+            return true;
+        }
     }
 }

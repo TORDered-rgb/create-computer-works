@@ -234,5 +234,11 @@
   "message.computerworks.breadboard_no_fit": "Этот чип сюда не помещается",
   "message.computerworks.breadboard_overlap": "Эти отверстия уже заняты",
   "message.computerworks.breadboard_jumper": "Эту перемычку поставить нельзя",
-  "message.computerworks.breadboard_trench": "Нажмите отверстие ряда E или F, чтобы поставить чип"
+  "message.computerworks.breadboard_trench": "Нажмите отверстие ряда E или F, чтобы поставить чип",
+  "item.computerworks.dip_switch_4": "DIP-переключатель, 4",
+  "item.computerworks.dip_switch_8": "DIP-переключатель, 8",
+  "item.computerworks.slide_switch": "Ползунковый переключатель",
+  "tooltip.computerworks.dip_switch": "Каждый рычаг во включённом положении соединяет пару выводов через канавку.",
+  "tooltip.computerworks.slide_switch": "Средний вывод соединяется с левым или правым.",
+  "screen.computerworks.breadboard.board": "Плата %s"
 }

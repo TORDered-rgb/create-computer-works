@@ -234,5 +234,11 @@
   "message.computerworks.breadboard_no_fit": "That chip does not fit here",
   "message.computerworks.breadboard_overlap": "Those holes are already occupied",
   "message.computerworks.breadboard_jumper": "That jumper cannot be placed",
-  "message.computerworks.breadboard_trench": "Click a hole on row E or F to seat a chip"
+  "message.computerworks.breadboard_trench": "Click a hole on row E or F to seat a chip",
+  "item.computerworks.dip_switch_4": "DIP Switch, 4",
+  "item.computerworks.dip_switch_8": "DIP Switch, 8",
+  "item.computerworks.slide_switch": "Slide Switch",
+  "tooltip.computerworks.dip_switch": "Each lever connects the pin pair across the trench when it is on.",
+  "tooltip.computerworks.slide_switch": "The middle pin connects to the left or the right pin.",
+  "screen.computerworks.breadboard.board": "Board %s"
 }

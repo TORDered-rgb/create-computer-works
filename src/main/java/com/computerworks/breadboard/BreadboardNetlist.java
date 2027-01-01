@@ -105,6 +105,11 @@ public final class BreadboardNetlist {
         for (BreadboardJumper jumper : state.jumpers()) {
             union(parent, jumper.from(), jumper.to());
         }
+        for (PlacedPart part : state.parts()) {
+            for (int[] link : part.links()) {
+                union(parent, link[0], link[1]);
+            }
+        }
         return parent;
     }
 
