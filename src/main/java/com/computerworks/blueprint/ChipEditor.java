@@ -25,6 +25,7 @@ public final class ChipEditor {
             case POLY -> placePoly(layout, x, y);
             case VIA -> placeVia(layout, metalLayer, x, y);
             case PIN -> placePin(layout, x, y, pinName, pinType);
+            case MARKER -> placeMarker(layout, x, y, pinName);
             case ERASER -> erase(layout, x, y);
             case SELECT -> EditResult.unchanged(layout);
         };
@@ -189,6 +190,31 @@ public final class ChipEditor {
         }
         ChipLayout copy = layout.copy();
         copy.setPin(pin);
+        return EditResult.changed(copy);
+    }
+
+    /**
+     * Places the same informational label a library insert leaves when a pin misses the die edge.
+     * Markers stay off the netlist.
+     */
+    public static EditResult placeMarker(ChipLayout layout, int x, int y, String requestedName) {
+        if (!layout.inBounds(x, y)) {
+            return EditResult.rejected(layout, BlueprintMessages.OUT_OF_BOUNDS);
+        }
+        if (layout.pin(x, y) != null) {
+            return EditResult.unchanged(layout);
+        }
+        String cleaned = BlueprintText.sanitize(requestedName, BlueprintText.PIN_NAME_LIMIT);
+        if (cleaned.isEmpty()) {
+            PinMarker existing = layout.marker(x, y);
+            cleaned = existing != null && !existing.name().isBlank() ? existing.name() : "T";
+        }
+        PinMarker marker = new PinMarker(x, y, cleaned);
+        if (marker.equals(layout.marker(x, y))) {
+            return EditResult.unchanged(layout);
+        }
+        ChipLayout copy = layout.copy();
+        copy.setMarker(marker);
         return EditResult.changed(copy);
     }
 

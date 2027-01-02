@@ -99,7 +99,7 @@ public final class DraftingTableLayout {
 
     private static Metrics metrics(int canvas, int row, int imageHeight, int top) {
         int toolY = 34;
-        int pinY = toolY + 7 * row;
+        int pinY = toolY + 8 * row;
         int libraryY = pinY + row;
         int dipY = libraryY + row;
         int dieY = dipY + row;

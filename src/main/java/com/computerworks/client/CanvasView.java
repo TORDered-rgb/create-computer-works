@@ -4,6 +4,10 @@ package com.computerworks.client;
  * Zoom and pan for the drafting canvas. The viewport stays {@link #VIEWPORT} pixels;
  * the die is fitted into it and can be magnified. Free of Minecraft types so the
  * mapping can be unit tested.
+ *
+ * <p>Cell size and origin stay on whole pixels so grid lines keep an even pitch.
+ * A fractional cell size makes {@code floor(origin + i * cell)} alternate between
+ * two spacings, which shows up as a moire ripple.
  */
 public final class CanvasView {
     public static final int VIEWPORT = 224;
@@ -11,7 +15,7 @@ public final class CanvasView {
 
     private int viewport = VIEWPORT;
     private int dieSize = 32;
-    private double cellSize = VIEWPORT / 32.0;
+    private double cellSize = VIEWPORT / 32;
     private double originX;
     private double originY;
 
@@ -45,7 +49,7 @@ public final class CanvasView {
     }
 
     public double fitCellSize() {
-        return viewport / (double) dieSize;
+        return Math.max(1, viewport / dieSize);
     }
 
     /** Fit the whole die in the viewport, anchored at the top-left. */
@@ -58,37 +62,44 @@ public final class CanvasView {
 
     /**
      * Zoom toward a cursor position given in canvas-local pixels.
-     * Zooming out stops at fit-to-view.
+     * Zooming out stops at fit-to-view. Each step changes the cell by at least one pixel.
      */
     public void zoomAt(double localX, double localY, double scroll) {
         if (scroll == 0) {
             return;
         }
         double factor = scroll > 0 ? 1.15 : 1.0 / 1.15;
-        double next = clamp(cellSize * factor, fitCellSize(), MAX_CELL);
-        if (next == cellSize) {
+        int current = (int) Math.round(cellSize);
+        int next = (int) Math.round(cellSize * factor);
+        if (scroll > 0) {
+            next = Math.max(next, current + 1);
+        } else {
+            next = Math.min(next, current - 1);
+        }
+        next = (int) clamp(next, fitCellSize(), MAX_CELL);
+        if (next == current) {
             return;
         }
         double cellX = (localX - originX) / cellSize;
         double cellY = (localY - originY) / cellSize;
         cellSize = next;
-        originX = localX - cellX * cellSize;
-        originY = localY - cellY * cellSize;
+        originX = Math.round(localX - cellX * cellSize);
+        originY = Math.round(localY - cellY * cellSize);
         clampPan();
     }
 
     public void pan(double dx, double dy) {
-        originX += dx;
-        originY += dy;
+        originX = Math.round(originX + dx);
+        originY = Math.round(originY + dy);
         clampPan();
     }
 
     public int cellLeft(int cell) {
-        return (int) Math.floor(originX + cell * cellSize);
+        return (int) originX + cell * (int) cellSize;
     }
 
     public int cellTop(int cell) {
-        return (int) Math.floor(originY + cell * cellSize);
+        return (int) originY + cell * (int) cellSize;
     }
 
     public int visibleMin(double origin) {
@@ -110,6 +121,8 @@ public final class CanvasView {
         }
         originX = clamp(originX, viewport - drawn, 0);
         originY = clamp(originY, viewport - drawn, 0);
+        originX = Math.round(originX);
+        originY = Math.round(originY);
     }
 
     private static double clamp(double value, double min, double max) {

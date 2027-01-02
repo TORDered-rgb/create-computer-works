@@ -7,6 +7,7 @@ public enum Tool {
     POLY,
     VIA,
     PIN,
+    MARKER,
     ERASER,
     SELECT;
 

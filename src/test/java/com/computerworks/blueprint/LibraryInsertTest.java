@@ -41,4 +41,15 @@ class LibraryInsertTest {
         assertEquals(0, ChipNetlistAnalyzer.analyze(restored).pinCount());
         assertEquals(ChipLayout.empty(), ChipLayout.fromBytes(ChipLayout.empty().toBytes()));
     }
+
+    @Test
+    void textToolPlacesTheSameMarkerLibraryInsertUses() {
+        EditResult placed = ChipEditor.placeMarker(ChipLayout.empty(), 6, 7, "Q0");
+        assertTrue(placed.applied());
+        assertEquals("Q0", placed.layout().marker(6, 7).name());
+        assertNull(placed.layout().pin(6, 7));
+        ChipLayout restored = ChipLayout.fromBytes(placed.layout().toBytes());
+        assertEquals("Q0", restored.marker(6, 7).name());
+        assertEquals(0, ChipNetlistAnalyzer.analyze(restored).pinCount());
+    }
 }

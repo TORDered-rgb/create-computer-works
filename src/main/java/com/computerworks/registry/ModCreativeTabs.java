@@ -18,7 +18,9 @@ public final class ModCreativeTabs {
             .icon(() -> new ItemStack(ModItems.IC_DRAFTING_TABLE.get()))
             .displayItems((parameters, output) -> {
                 output.accept(ModItems.IC_DRAFTING_TABLE.get());
-                output.accept(ModItems.BREADBOARD.get());
+                if (com.computerworks.ComputerWorksFeatures.BREADBOARDS) {
+                    output.accept(ModItems.BREADBOARD.get());
+                }
                 output.accept(ModItems.DIP_SWITCH_4.get());
                 output.accept(ModItems.DIP_SWITCH_8.get());
                 output.accept(ModItems.SLIDE_SWITCH.get());

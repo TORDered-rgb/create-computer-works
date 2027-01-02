@@ -12,9 +12,9 @@ class CanvasViewTest {
     void fitShowsTheWholeDieAndWheelZoomsTowardTheCursor() {
         CanvasView view = new CanvasView();
         view.fit(128);
-        assertEquals(224 / 128.0, view.cellSize(), 1e-9);
+        assertEquals(1, view.cellSize(), 1e-9);
         assertEquals(0, view.cellLeft(0));
-        assertEquals(224, view.cellLeft(128));
+        assertEquals(128, view.cellLeft(128));
 
         view.zoomAt(112, 112, 1);
         assertTrue(view.cellSize() > view.fitCellSize());
@@ -38,5 +38,29 @@ class CanvasViewTest {
         view.pan(10_000, 10_000);
         assertEquals(0, view.originX(), 1e-6);
         assertEquals(0, view.originY(), 1e-6);
+    }
+
+    @Test
+    void gridLinesStayEvenlySpacedAfterZoomAndPan() {
+        CanvasView view = new CanvasView();
+        for (int size : new int[] {8, 16, 32, 64, 128}) {
+            view.fit(size);
+            assertEven(view);
+            view.zoomAt(40, 40, 1);
+            view.zoomAt(40, 40, 1);
+            view.pan(-7, -5);
+            assertEven(view);
+        }
+    }
+
+    private static void assertEven(CanvasView view) {
+        int pitch = (int) view.cellSize();
+        assertEquals(pitch, view.cellSize(), 0);
+        assertEquals(Math.rint(view.originX()), view.originX(), 0);
+        assertEquals(Math.rint(view.originY()), view.originY(), 0);
+        for (int i = 0; i < view.dieSize(); i++) {
+            assertEquals(pitch, view.cellLeft(i + 1) - view.cellLeft(i));
+            assertEquals(pitch, view.cellTop(i + 1) - view.cellTop(i));
+        }
     }
 }

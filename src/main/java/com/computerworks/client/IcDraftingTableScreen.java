@@ -128,7 +128,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private ChipNetlist stats = ChipNetlistAnalyzer.analyze(layout);
     private final BlueprintSync sync = new BlueprintSync();
     private String committedName = "";
-    private Tool tool = Tool.NMOS;
+    private Tool tool;
     private boolean libraryPaste;
     private Rotation rotation = Rotation.HORIZONTAL;
     private PinType pinType = PinType.INPUT;
@@ -224,6 +224,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         addTool(Tool.PIN, "screen.computerworks.tool.pin", "screen.computerworks.tip.pin", panel, y, 44);
         addTool(Tool.ERASER, "screen.computerworks.tool.eraser", "screen.computerworks.tip.eraser", panel + 46, y, 44);
         addTool(Tool.SELECT, "screen.computerworks.tool.select", "screen.computerworks.tip.select", panel + 92, y, 44);
+        y += row;
+        addTool(Tool.MARKER, "screen.computerworks.tool.marker", "screen.computerworks.tip.marker", panel, y, 136);
         y += row;
         testButton = addButton(Component.translatable("screen.computerworks.test"), "screen.computerworks.tip.test", panel, y, 44, button -> toggleTest());
         stepButton = addButton(Component.translatable("screen.computerworks.step"), "screen.computerworks.tip.step", panel + 46, y, 44, button -> stepTest());
@@ -515,7 +517,13 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             placePaste(cell.x(), cell.y());
             return true;
         }
-        if (tool == null) {
+        if (pasting && button == 1) {
+            pasting = false;
+            libraryPaste = false;
+            return true;
+        }
+        if (tool == null || (button == 1 && layout.isEmpty(cell.x(), cell.y()))) {
+            clearSelection();
             return true;
         }
         commitName();
@@ -623,6 +631,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             if (pasting) {
                 pasting = false;
                 libraryPaste = false;
+                return true;
+            }
+            if (hasSelection()) {
+                clearSelection();
                 return true;
             }
             if (focusedBox() != null) {
@@ -791,9 +803,6 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         byte[] remoteBytes = remote.layoutBytes();
         if (!editable) {
             editable = true;
-            if (tool == null) {
-                tool = Tool.NMOS;
-            }
             load(remote.name(), remote.layout());
             refreshEnabled();
             refreshTools();
@@ -1442,14 +1451,16 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         pasteX = hover.x();
         pasteY = hover.y();
         if (pasting && clipboard != null) {
+            ChipLayout preview = clipboard.preview(libraryPaste);
             for (int y = 0; y < clipboard.height(); y++) {
                 for (int x = 0; x < clipboard.width(); x++) {
                     int tx = hover.x() + x;
                     int ty = hover.y() + y;
-                    if (!layout.inBounds(tx, ty)) {
+                    if (!layout.inBounds(tx, ty) || !preview.inBounds(x, y)) {
                         continue;
                     }
-                    fillCell(graphics, tx, ty, 0x66FFE08A);
+                    fillCell(graphics, tx, ty, 0x33FFE08A);
+                    drawCell(graphics, tx, ty, preview, x, y, 0x99);
                 }
             }
         } else if (tool == null) {
@@ -1496,51 +1507,67 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     }
 
     private void drawCell(GuiGraphics graphics, int x, int y, ChipLayout source) {
-        int px = cellScreenX(x);
-        int py = cellScreenY(y);
-        int right = cellScreenX(x + 1);
-        int bottom = cellScreenY(y + 1);
+        drawCell(graphics, x, y, source, x, y, 0xFF);
+    }
+
+    private void drawCell(GuiGraphics graphics, int screenX, int screenY, ChipLayout source, int x, int y, int alpha) {
+        int px = cellScreenX(screenX);
+        int py = cellScreenY(screenY);
+        int right = cellScreenX(screenX + 1);
+        int bottom = cellScreenY(screenY + 1);
         int cell = Math.max(1, right - px);
         int inset = cell >= 6 ? 2 : cell >= 4 ? 1 : 0;
         if (showDiffusion && source.diffusion(x, y) != Diffusion.NONE) {
-            graphics.fill(px, py, right, bottom, source.diffusion(x, y) == Diffusion.N ? N_COLOR : P_COLOR);
+            graphics.fill(px, py, right, bottom, fade(source.diffusion(x, y) == Diffusion.N ? N_COLOR : P_COLOR, alpha));
         }
         if (showGate && source.gate(x, y)) {
             boolean vertical = neighborGate(source, x, y - 1) || neighborGate(source, x, y + 1);
             boolean horizontal = neighborGate(source, x - 1, y) || neighborGate(source, x + 1, y);
+            int gate = fade(GATE_COLOR, alpha);
             if (!vertical && !horizontal) {
-                graphics.fill(px + inset, py + inset, right - inset, bottom - inset, GATE_COLOR);
+                graphics.fill(px + inset, py + inset, right - inset, bottom - inset, gate);
             }
             if (vertical) {
-                graphics.fill(px + inset, py, right - inset, bottom, GATE_COLOR);
+                graphics.fill(px + inset, py, right - inset, bottom, gate);
             }
             if (horizontal) {
-                graphics.fill(px, py + inset, right, bottom - inset, GATE_COLOR);
+                graphics.fill(px, py + inset, right, bottom - inset, gate);
             }
         }
         if (showPoly && source.poly(x, y)) {
-            drawRouted(graphics, source, x, y, px, py, right, bottom, POLY_COLOR, true, 0);
+            drawRouted(graphics, source, x, y, px, py, right, bottom, fade(POLY_COLOR, alpha), true, 0);
         }
         for (int layer = 0; layer < source.metalLayers(); layer++) {
             if (showMetal[layer] && source.metal(layer, x, y)) {
-                drawRouted(graphics, source, x, y, px, py, right, bottom, METAL_COLORS[layer], false, layer);
+                drawRouted(graphics, source, x, y, px, py, right, bottom, fade(METAL_COLORS[layer], alpha), false, layer);
             }
             if (showVia && source.via(layer, x, y)) {
-                graphics.fill(px + inset, py + inset, Math.max(px + inset + 1, right - inset), Math.max(py + inset + 1, bottom - inset), VIA_COLOR);
+                graphics.fill(px + inset, py + inset, Math.max(px + inset + 1, right - inset), Math.max(py + inset + 1, bottom - inset), fade(VIA_COLOR, alpha));
             }
         }
         if (source.pin(x, y) != null) {
-            outlineCell(graphics, x, y, PIN_COLOR);
+            outlineScreen(graphics, px, py, right, bottom, fade(PIN_COLOR, alpha));
         } else if (source.marker(x, y) != null) {
-            outlineCell(graphics, x, y, MARKER_COLOR);
+            outlineScreen(graphics, px, py, right, bottom, fade(MARKER_COLOR, alpha));
             if (right - px >= 6) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(px + 1, py + 1, 200);
                 graphics.pose().scale(0.5F, 0.5F, 1.0F);
-                graphics.drawString(font, source.marker(x, y).name(), 1, 1, MARKER_COLOR, false);
+                graphics.drawString(font, source.marker(x, y).name(), 1, 1, fade(MARKER_COLOR, alpha), false);
                 graphics.pose().popPose();
             }
         }
+    }
+
+    private static int fade(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+    }
+
+    private void outlineScreen(GuiGraphics graphics, int px, int py, int right, int bottom, int color) {
+        graphics.fill(px, py, right, py + 1, color);
+        graphics.fill(px, bottom - 1, right, bottom, color);
+        graphics.fill(px, py, px + 1, bottom, color);
+        graphics.fill(right - 1, py, right, bottom, color);
     }
 
     private void drawRouted(GuiGraphics graphics, ChipLayout source, int x, int y, int px, int py, int right, int bottom, int color, boolean poly, int layer) {

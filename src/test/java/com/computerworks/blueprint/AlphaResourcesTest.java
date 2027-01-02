@@ -38,6 +38,10 @@ class AlphaResourcesTest {
         }
         String wafers = Files.readString(root.resolve("data/computerworks/recipe/raw_silicon_wafer.json"));
         assertTrue(wafers.contains("\"count\": 64"));
+        assertTrue(Files.notExists(root.resolve("data/computerworks/recipe/breadboard.json")));
+        assertTrue(Files.isRegularFile(root.resolve("disabled/breadboard.json")));
+        String tabs = Files.readString(root.getParent().resolve("java/com/computerworks/registry/ModCreativeTabs.java"));
+        assertTrue(tabs.contains("ComputerWorksFeatures.BREADBOARDS"));
         String table = Files.readString(root.resolve("data/computerworks/recipe/ic_drafting_table.json"));
         assertTrue(table.contains("create:brass_sheet"));
         assertTrue(table.contains("create:electron_tube"));
@@ -63,7 +67,7 @@ class AlphaResourcesTest {
         if (!Files.isRegularFile(properties)) {
             properties = Path.of("gradle.properties");
         }
-        assertEquals("0.2.0-alpha-dev4", Files.readAllLines(properties).stream()
+        assertEquals("0.2.0-alpha-dev5", Files.readAllLines(properties).stream()
                 .filter(line -> line.startsWith("mod_version="))
                 .findFirst()
                 .orElse("")

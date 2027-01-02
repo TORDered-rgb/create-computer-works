@@ -130,6 +130,17 @@ public final class ChipClipboard {
     }
 
     /** Writes the selection at the origin. Template storage keeps pins even when they are not on the canvas border. */
+    /** Layout of this clipboard at the origin, using the same pin rules as the matching paste. */
+    public ChipLayout preview(boolean library) {
+        int size = stampSize();
+        ChipLayout empty = ChipLayout.empty(size);
+        if (metalLayers > 1) {
+            empty.setMetalLayers(metalLayers);
+        }
+        EditResult result = paste(empty, 0, 0, false, library);
+        return result.applied() ? result.layout() : empty;
+    }
+
     public ChipLayout stampLayout() {
         int size = stampSize();
         EditResult result = paste(ChipLayout.empty(size), 0, 0, false, true);
