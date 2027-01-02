@@ -49,11 +49,10 @@ public final class DipChipMarkings {
 
     public static void renderLid(PoseStack pose, MultiBufferSource buffers, int light, DipChipComponent dip, LidMarkings markings) {
         int pins = dip.pins();
-        float height = pins / 2f;
-        float left = 0.45f / 16f;
-        float right = 3.55f / 16f;
-        float top = 0.55f / 16f;
-        float bottom = (height - 0.45f) / 16f;
+        float left = LidAspect.BODY_MIN / 16f;
+        float right = LidAspect.BODY_MAX_X / 16f;
+        float top = LidAspect.BODY_MIN / 16f;
+        float bottom = LidAspect.bodyMaxZ(pins) / 16f;
         float y = (2.12f) / 16f;
         Font font = Minecraft.getInstance().font;
         for (LidMarkings.Element element : markings.elements()) {

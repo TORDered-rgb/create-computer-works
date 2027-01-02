@@ -5,6 +5,7 @@ import java.util.List;
 import org.lwjgl.glfw.GLFW;
 
 import com.computerworks.blueprint.ChipLayout;
+import com.computerworks.blueprint.DipPackage;
 import com.computerworks.blueprint.LidImages;
 import com.computerworks.blueprint.LidMarkings;
 
@@ -12,10 +13,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.neoforged.fml.loading.FMLPaths;
 
 /**
- * Lid tab of the DIP window. Text and images are placed in lid units and clipped to the body.
+ * Lid tab of the DIP window. The outline is the 3D body top face, pin-1 end at the top.
  */
 public final class LidEditor {
     private static final int[] COLORS = {
@@ -23,7 +25,7 @@ public final class LidEditor {
     };
 
     private boolean lidTab;
-    private int tool; // 0 select, 1 text, 2 image
+    private int tool;
     private int selected = -1;
     private int color = COLORS[0];
     private int size = 1;
@@ -36,8 +38,13 @@ public final class LidEditor {
     private boolean resizing;
     private int dragOffX;
     private int dragOffY;
+    private boolean unfocus;
     private EditBox textBox;
+    private Font font;
     private List<LidImages.Sprite> library = List.of();
+    private int pinsTabRight = 40;
+    private int lidTabLeft = 48;
+    private int lidTabRight = 80;
 
     public void attach(EditBox textBox) {
         this.textBox = textBox;
@@ -48,6 +55,16 @@ public final class LidEditor {
         return lidTab;
     }
 
+    public boolean consumeUnfocus() {
+        boolean value = unfocus;
+        unfocus = false;
+        return value;
+    }
+
+    public boolean hasSelection() {
+        return selected >= 0;
+    }
+
     public void setLidTab(boolean lidTab) {
         this.lidTab = lidTab;
         if (textBox != null) {
@@ -55,6 +72,9 @@ public final class LidEditor {
         }
         if (lidTab) {
             reloadLibrary();
+        } else {
+            selected = -1;
+            dragging = false;
         }
     }
 
@@ -66,34 +86,45 @@ public final class LidEditor {
     }
 
     public void draw(GuiGraphics graphics, Font font, ChipLayout layout, int x, int y, int canvas, int mouseX, int mouseY) {
-        graphics.drawString(font, Component.translatable("screen.computerworks.lid.tab_pins"), x + 6, y + 6, lidTab ? 0xFFC8BBA4 : 0xFFFFE08A, false);
-        graphics.drawString(font, Component.translatable("screen.computerworks.lid.tab_lid"), x + 48, y + 6, lidTab ? 0xFFFFE08A : 0xFFC8BBA4, false);
+        this.font = font;
+        String pinsLabel = Component.translatable("screen.computerworks.lid.tab_pins").getString();
+        String lidLabel = Component.translatable("screen.computerworks.lid.tab_lid").getString();
+        pinsTabRight = x + 6 + font.width(pinsLabel);
+        lidTabLeft = pinsTabRight + 10;
+        lidTabRight = lidTabLeft + font.width(lidLabel);
+        graphics.drawString(font, pinsLabel, x + 6, y + 6, lidTab ? 0xFFC8BBA4 : 0xFFFFE08A, false);
+        graphics.drawString(font, lidLabel, lidTabLeft, y + 6, lidTab ? 0xFFFFE08A : 0xFFC8BBA4, false);
         if (!lidTab) {
             return;
         }
-        int[] lid = lidRect(x, y, canvas);
+        int pins = DipPackage.resolvedSize(layout);
+        int[] lid = lidRect(layout, x, y, canvas);
         graphics.fill(lid[0], lid[1], lid[2], lid[3], 0xFF1A242C);
         graphics.fill(lid[0], lid[1], lid[2], lid[1] + 1, 0xFFE7E0D0);
         graphics.fill(lid[0], lid[3] - 1, lid[2], lid[3], 0xFFE7E0D0);
         graphics.fill(lid[0], lid[1], lid[0] + 1, lid[3], 0xFFE7E0D0);
         graphics.fill(lid[2] - 1, lid[1], lid[2], lid[3], 0xFFE7E0D0);
-        LidPainter.draw(graphics, font, layout.markings(), lid[0] + 2, lid[1] + 4, lid[2] - 2, lid[3] - 2, FMLPaths.CONFIGDIR.get());
-        int notch = Math.min(10, (lid[2] - lid[0]) / 6);
+        LidPainter.draw(graphics, font, layout.markings(), lid[0], lid[1], lid[2], lid[3], FMLPaths.CONFIGDIR.get());
+        int notch = Math.max(4, Math.min(10, (lid[2] - lid[0]) / 6));
         int mid = (lid[0] + lid[2]) / 2;
         graphics.fill(mid - notch, lid[1], mid + notch, lid[1] + 4, 0xFF1A242C);
         graphics.fill(mid - notch, lid[1] + 3, mid + notch, lid[1] + 4, 0xFFE7E0D0);
         if (selected >= 0 && selected < layout.markings().elements().size()) {
-            outline(graphics, layout.markings().elements().get(selected), lid);
+            outline(graphics, font, layout.markings().elements().get(selected), lid);
         }
-        drawControls(graphics, font, x, y, canvas, mouseX, mouseY);
+        drawControls(graphics, font, x, y, canvas);
+    }
+
+    public int tabEnd() {
+        return lidTabRight;
     }
 
     public boolean click(ChipLayout layout, int x, int y, int canvas, double mouseX, double mouseY, Runnable changed) {
-        if (mouseX >= x + 4 && mouseX <= x + 40 && mouseY >= y + 4 && mouseY <= y + 16) {
+        if (mouseY >= y + 4 && mouseY <= y + 16 && mouseX >= x + 4 && mouseX <= pinsTabRight + 2) {
             setLidTab(false);
             return true;
         }
-        if (mouseX >= x + 44 && mouseX <= x + 80 && mouseY >= y + 4 && mouseY <= y + 16) {
+        if (mouseY >= y + 4 && mouseY <= y + 16 && mouseX >= lidTabLeft - 2 && mouseX <= lidTabRight + 2) {
             setLidTab(true);
             return true;
         }
@@ -101,34 +132,39 @@ public final class LidEditor {
             return false;
         }
         if (clickControls(layout, x, y, canvas, mouseX, mouseY, changed)) {
+            unfocus = true;
             return true;
         }
-        int[] lid = lidRect(x, y, canvas);
+        int[] lid = lidRect(layout, x, y, canvas);
         if (mouseX < lid[0] || mouseX > lid[2] || mouseY < lid[1] || mouseY > lid[3]) {
+            unfocus = true;
             return true;
         }
+        unfocus = true;
         int hit = hit(layout.markings(), lid, mouseX, mouseY);
         if (hit >= 0) {
             selected = hit;
             LidMarkings.Element element = layout.markings().elements().get(hit);
             dragging = true;
             resizing = element instanceof LidMarkings.Image image && nearCorner(image, lid, mouseX, mouseY);
-            dragOffX = LidPainter.toUnit((int) mouseX, lid[0] + 2, lid[2] - lid[0] - 4) - element.x();
-            dragOffY = LidPainter.toUnit((int) mouseY, lid[1] + 4, lid[3] - lid[1] - 6) - element.y();
+            dragOffX = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]) - element.x();
+            dragOffY = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]) - element.y();
             syncTextBox(element);
             return true;
         }
-        int ux = LidPainter.toUnit((int) mouseX, lid[0] + 2, lid[2] - lid[0] - 4);
-        int uy = LidPainter.toUnit((int) mouseY, lid[1] + 4, lid[3] - lid[1] - 6);
+        int ux = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]);
+        int uy = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]);
         if (tool == 1) {
             String text = textBox == null || textBox.getValue().isBlank() ? "IC" : textBox.getValue();
             layout.setMarkings(layout.markings().with(new LidMarkings.Text(ux, uy, text, color, size, bold, italic, underline, strike)));
             selected = layout.markings().elements().size() - 1;
+            tool = 0;
             changed.run();
         } else if (tool == 2 && !library.isEmpty()) {
             LidImages.Sprite sprite = library.get(Math.floorMod(imageIndex, library.size()));
             layout.setMarkings(layout.markings().with(new LidMarkings.Image(ux, uy, 180, 180, sprite.id(), color, sprite.png())));
             selected = layout.markings().elements().size() - 1;
+            tool = 0;
             changed.run();
         } else {
             selected = -1;
@@ -140,10 +176,10 @@ public final class LidEditor {
         if (!lidTab || !dragging || selected < 0 || selected >= layout.markings().elements().size()) {
             return lidTab;
         }
-        int[] lid = lidRect(x, y, canvas);
+        int[] lid = lidRect(layout, x, y, canvas);
         LidMarkings.Element element = layout.markings().elements().get(selected);
-        int ux = LidPainter.toUnit((int) mouseX, lid[0] + 2, lid[2] - lid[0] - 4);
-        int uy = LidPainter.toUnit((int) mouseY, lid[1] + 4, lid[3] - lid[1] - 6);
+        int ux = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]);
+        int uy = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]);
         if (resizing && element instanceof LidMarkings.Image image) {
             layout.setMarkings(layout.markings().replace(selected, image.resized(Math.max(40, ux - image.x()), Math.max(40, uy - image.y()))));
         } else {
@@ -164,13 +200,28 @@ public final class LidEditor {
         if (!lidTab) {
             return false;
         }
-        if ((key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) && selected >= 0 && (textBox == null || !textBox.isFocused())) {
-            layout.setMarkings(layout.markings().remove(selected));
-            selected = -1;
-            changed.run();
+        if (key == GLFW.GLFW_KEY_DELETE && selected >= 0) {
+            deleteSelected(layout, changed);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_BACKSPACE && selected >= 0 && (textBox == null || !textBox.isFocused())) {
+            deleteSelected(layout, changed);
             return true;
         }
         return false;
+    }
+
+    public boolean escape() {
+        if (!lidTab) {
+            return false;
+        }
+        if (selected < 0 && (textBox == null || !textBox.isFocused())) {
+            return false;
+        }
+        selected = -1;
+        dragging = false;
+        unfocus = true;
+        return true;
     }
 
     public void applyText(ChipLayout layout, Runnable changed) {
@@ -186,7 +237,17 @@ public final class LidEditor {
         }
     }
 
-    private void drawControls(GuiGraphics graphics, Font font, int x, int y, int canvas, int mouseX, int mouseY) {
+    private void deleteSelected(ChipLayout layout, Runnable changed) {
+        if (selected < 0 || selected >= layout.markings().elements().size()) {
+            return;
+        }
+        layout.setMarkings(layout.markings().remove(selected));
+        selected = -1;
+        unfocus = true;
+        changed.run();
+    }
+
+    private void drawControls(GuiGraphics graphics, Font font, int x, int y, int canvas) {
         int row = y + canvas - 52;
         String[] tools = {"screen.computerworks.lid.select", "screen.computerworks.lid.text", "screen.computerworks.lid.image"};
         for (int i = 0; i < tools.length; i++) {
@@ -198,9 +259,12 @@ public final class LidEditor {
         graphics.drawString(font, "I", x + 130, row + 2, italic ? 0xFFFFE08A : 0xFFC8BBA4, false);
         graphics.drawString(font, "U", x + 142, row + 2, underline ? 0xFFFFE08A : 0xFFC8BBA4, false);
         graphics.drawString(font, "S", x + 154, row + 2, strike ? 0xFFFFE08A : 0xFFC8BBA4, false);
-        graphics.drawString(font, "-", x + 170, row + 2, 0xFF9AD7FF, false);
-        graphics.drawString(font, Integer.toString(size), x + 180, row + 2, 0xFFE7E0D0, false);
-        graphics.drawString(font, "+", x + 190, row + 2, 0xFF9AD7FF, false);
+        graphics.drawString(font, "-", x + 168, row + 2, 0xFF9AD7FF, false);
+        graphics.drawString(font, Integer.toString(size), x + 176, row + 2, 0xFFE7E0D0, false);
+        graphics.drawString(font, "+", x + 184, row + 2, 0xFF9AD7FF, false);
+        String del = Component.translatable("screen.computerworks.lid.delete").getString();
+        int delX = x + canvas - 6 - font.width(del);
+        graphics.drawString(font, del, delX, row + 2, selected >= 0 ? 0xFFFF8A7A : 0xFFC8BBA4, false);
         int colorY = row + 16;
         for (int i = 0; i < COLORS.length; i++) {
             int cx = x + 6 + i * 12;
@@ -214,9 +278,10 @@ public final class LidEditor {
             String title = sprite.titleKey().startsWith("screen.")
                     ? Component.translatable(sprite.titleKey()).getString()
                     : sprite.id();
-            graphics.drawString(font, font.plainSubstrByWidth("< " + title + " >", canvas - 120), x + 110, colorY + 1, 0xFFE7E0D0, false);
+            graphics.drawString(font, font.plainSubstrByWidth("< " + title + " >", Math.max(20, canvas - 116)), x + 110, colorY + 1, 0xFFE7E0D0, false);
         }
-        graphics.drawString(font, Component.translatable("screen.computerworks.lid.hint"), x + 6, y + canvas - 12, 0xFFC8BBA4, false);
+        String hint = Component.translatable("screen.computerworks.lid.hint").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(hint, canvas - 12), x + 6, y + canvas - 12, 0xFFC8BBA4, false);
     }
 
     private boolean clickControls(ChipLayout layout, int x, int y, int canvas, double mouseX, double mouseY, Runnable changed) {
@@ -249,14 +314,20 @@ public final class LidEditor {
                 restyle(layout, changed);
                 return true;
             }
-            if (mouseX >= x + 168 && mouseX <= x + 178) {
+            if (mouseX >= x + 166 && mouseX <= x + 174) {
                 size = Math.max(1, size - 1);
                 restyle(layout, changed);
                 return true;
             }
-            if (mouseX >= x + 188 && mouseX <= x + 200) {
+            if (mouseX >= x + 182 && mouseX <= x + 192) {
                 size = Math.min(4, size + 1);
                 restyle(layout, changed);
+                return true;
+            }
+            String del = Component.translatable("screen.computerworks.lid.delete").getString();
+            int delX = font == null ? x + canvas - 28 : x + canvas - 6 - font.width(del);
+            if (mouseX >= delX - 2 && mouseX <= x + canvas - 4) {
+                deleteSelected(layout, changed);
                 return true;
             }
         }
@@ -315,24 +386,28 @@ public final class LidEditor {
         }
     }
 
-    private static int[] lidRect(int x, int y, int canvas) {
-        return new int[] {x + 28, y + 22, x + canvas - 28, y + canvas - 58};
+    static int[] lidRect(ChipLayout layout, int x, int y, int canvas) {
+        int pins = DipPackage.resolvedSize(layout);
+        return LidAspect.preview(x + 8, y + 20, x + canvas - 8, y + canvas - 58, pins);
     }
 
-    private static int hit(LidMarkings markings, int[] lid, double mouseX, double mouseY) {
-        int left = lid[0] + 2;
-        int top = lid[1] + 4;
-        int width = lid[2] - lid[0] - 4;
-        int height = lid[3] - lid[1] - 6;
+    private int hit(LidMarkings markings, int[] lid, double mouseX, double mouseY) {
+        int width = lid[2] - lid[0];
+        int height = lid[3] - lid[1];
         for (int i = markings.elements().size() - 1; i >= 0; i--) {
             LidMarkings.Element element = markings.elements().get(i);
-            int x0 = LidPainter.toScreen(element.x(), left, width);
-            int y0 = LidPainter.toScreen(element.y(), top, height);
-            int x1 = x0 + 24;
-            int y1 = y0 + 12;
-            if (element instanceof LidMarkings.Image image) {
-                x1 = LidPainter.toScreen(image.x() + image.width(), left, width);
-                y1 = LidPainter.toScreen(image.y() + image.height(), top, height);
+            int x0 = LidPainter.toScreen(element.x(), lid[0], width);
+            int y0 = LidPainter.toScreen(element.y(), lid[1], height);
+            int x1 = x0 + 8;
+            int y1 = y0 + 8;
+            if (element instanceof LidMarkings.Text text) {
+                int textW = font == null ? 24 : font.width(Component.literal(text.text()).withStyle(Style.EMPTY
+                        .withBold(text.bold()).withItalic(text.italic())));
+                x1 = x0 + Math.max(8, textW * text.size());
+                y1 = y0 + Math.max(8, 8 * text.size());
+            } else if (element instanceof LidMarkings.Image image) {
+                x1 = LidPainter.toScreen(image.x() + image.width(), lid[0], width);
+                y1 = LidPainter.toScreen(image.y() + image.height(), lid[1], height);
             }
             if (mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1) {
                 return i;
@@ -342,28 +417,30 @@ public final class LidEditor {
     }
 
     private static boolean nearCorner(LidMarkings.Image image, int[] lid, double mouseX, double mouseY) {
-        int left = lid[0] + 2;
-        int top = lid[1] + 4;
-        int width = lid[2] - lid[0] - 4;
-        int height = lid[3] - lid[1] - 6;
-        int x1 = LidPainter.toScreen(image.x() + image.width(), left, width);
-        int y1 = LidPainter.toScreen(image.y() + image.height(), top, height);
+        int width = lid[2] - lid[0];
+        int height = lid[3] - lid[1];
+        int x1 = LidPainter.toScreen(image.x() + image.width(), lid[0], width);
+        int y1 = LidPainter.toScreen(image.y() + image.height(), lid[1], height);
         return Math.abs(mouseX - x1) <= 4 && Math.abs(mouseY - y1) <= 4;
     }
 
-    private static void outline(GuiGraphics graphics, LidMarkings.Element element, int[] lid) {
-        int left = lid[0] + 2;
-        int top = lid[1] + 4;
-        int width = lid[2] - lid[0] - 4;
-        int height = lid[3] - lid[1] - 6;
-        int x0 = LidPainter.toScreen(element.x(), left, width);
-        int y0 = LidPainter.toScreen(element.y(), top, height);
-        int x1 = x0 + 24;
-        int y1 = y0 + 10;
-        if (element instanceof LidMarkings.Image image) {
-            x1 = LidPainter.toScreen(image.x() + image.width(), left, width);
-            y1 = LidPainter.toScreen(image.y() + image.height(), top, height);
+    private static void outline(GuiGraphics graphics, Font font, LidMarkings.Element element, int[] lid) {
+        int width = lid[2] - lid[0];
+        int height = lid[3] - lid[1];
+        int x0 = LidPainter.toScreen(element.x(), lid[0], width);
+        int y0 = LidPainter.toScreen(element.y(), lid[1], height);
+        int x1 = x0 + 8;
+        int y1 = y0 + 8;
+        if (element instanceof LidMarkings.Text text) {
+            int textW = font.width(Component.literal(text.text()).withStyle(Style.EMPTY.withBold(text.bold()).withItalic(text.italic())));
+            x1 = x0 + Math.max(8, textW * text.size());
+            y1 = y0 + Math.max(8, 8 * text.size());
+        } else if (element instanceof LidMarkings.Image image) {
+            x1 = LidPainter.toScreen(image.x() + image.width(), lid[0], width);
+            y1 = LidPainter.toScreen(image.y() + image.height(), lid[1], height);
         }
+        x1 = Math.min(x1, lid[2]);
+        y1 = Math.min(y1, lid[3]);
         graphics.fill(x0, y0, x1, y0 + 1, 0xFFFFE08A);
         graphics.fill(x0, y1, x1, y1 + 1, 0xFFFFE08A);
         graphics.fill(x0, y0, x0 + 1, y1, 0xFFFFE08A);

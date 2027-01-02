@@ -646,6 +646,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (dipOpen && lidEditor.escape()) {
+                blurFields();
+                return true;
+            }
             if (overlayOpen()) {
                 closeOverlays();
                 return true;
@@ -664,6 +668,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
                 return true;
             }
             return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (dipOpen && lidEditor.lidTab() && keyCode == GLFW.GLFW_KEY_DELETE && lidEditor.key(layout, keyCode, this::publishLid)) {
+            blurFields();
+            return true;
         }
         EditBox focused = focusedBox();
         if (focused != null) {
@@ -1140,6 +1148,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         }
         if (pinNameBox != null) {
             pinNameBox.setFocused(false);
+        }
+        if (lidTextBox != null) {
+            lidTextBox.setFocused(false);
         }
         setFocused(null);
     }
@@ -2051,7 +2062,12 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
         graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
         int pins = DipPackage.resolvedSize(layout);
-        graphics.drawString(font, Component.translatable("screen.computerworks.dip_title", pins, DipPackage.vccPin(pins), DipPackage.gndPin(pins)), x + 88, y + 6, 0xFFE7E0D0, false);
+        int titleX = x + 6
+                + font.width(Component.translatable("screen.computerworks.lid.tab_pins"))
+                + 10
+                + font.width(Component.translatable("screen.computerworks.lid.tab_lid"))
+                + 8;
+        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("screen.computerworks.dip_title", pins, DipPackage.vccPin(pins), DipPackage.gndPin(pins)).getString(), x + metrics.canvas() - titleX - 4), titleX, y + 6, 0xFFE7E0D0, false);
         graphics.drawString(font, "−", x + 6, y + 18, 0xFF9AD7FF, false);
         graphics.drawString(font, Component.translatable("screen.computerworks.dip_size", pins), x + 18, y + 18, 0xFFE7E0D0, false);
         graphics.drawString(font, "+", x + 62, y + 18, 0xFF9AD7FF, false);
@@ -2176,6 +2192,13 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             return false;
         }
         if (lidEditor.click(layout, x, y, metrics.canvas(), mouseX, mouseY, this::publishLid)) {
+            if (lidEditor.consumeUnfocus()) {
+                if (lidTextBox != null && lidTextBox.isFocused()) {
+                    lidEditor.applyText(layout, () -> {
+                    });
+                }
+                blurFields();
+            }
             return true;
         }
         if (!editable) {
