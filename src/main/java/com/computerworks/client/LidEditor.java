@@ -36,8 +36,11 @@ public final class LidEditor {
     private int imageIndex;
     private boolean dragging;
     private boolean resizing;
+    private int resizeCorner = LidResize.SE;
+    private LidResize.Box resizeStart;
     private int dragOffX;
     private int dragOffY;
+    private static final int HANDLE = 5;
     private boolean unfocus;
     private EditBox textBox;
     private Font font;
@@ -110,7 +113,11 @@ public final class LidEditor {
         graphics.fill(mid - notch, lid[1], mid + notch, lid[1] + 4, 0xFF1A242C);
         graphics.fill(mid - notch, lid[1] + 3, mid + notch, lid[1] + 4, 0xFFE7E0D0);
         if (selected >= 0 && selected < layout.markings().elements().size()) {
-            outline(graphics, font, layout.markings().elements().get(selected), lid);
+            LidMarkings.Element chosen = layout.markings().elements().get(selected);
+            outline(graphics, font, chosen, lid);
+            if (chosen instanceof LidMarkings.Image image) {
+                drawHandles(graphics, image, lid, mouseX, mouseY);
+            }
         }
         drawControls(graphics, font, x, y, canvas);
     }
@@ -136,6 +143,18 @@ public final class LidEditor {
             return true;
         }
         int[] lid = lidRect(layout, x, y, canvas);
+        if (selected >= 0 && selected < layout.markings().elements().size()
+                && layout.markings().elements().get(selected) instanceof LidMarkings.Image selectedImage) {
+            int corner = handleAt(selectedImage, lid, mouseX, mouseY);
+            if (corner >= 0) {
+                unfocus = true;
+                dragging = true;
+                resizing = true;
+                resizeCorner = corner;
+                resizeStart = new LidResize.Box(selectedImage.x(), selectedImage.y(), selectedImage.width(), selectedImage.height());
+                return true;
+            }
+        }
         if (mouseX < lid[0] || mouseX > lid[2] || mouseY < lid[1] || mouseY > lid[3]) {
             unfocus = true;
             return true;
@@ -146,7 +165,15 @@ public final class LidEditor {
             selected = hit;
             LidMarkings.Element element = layout.markings().elements().get(hit);
             dragging = true;
-            resizing = element instanceof LidMarkings.Image image && nearCorner(image, lid, mouseX, mouseY);
+            resizing = false;
+            if (element instanceof LidMarkings.Image image) {
+                int corner = handleAt(image, lid, mouseX, mouseY);
+                if (corner >= 0) {
+                    resizing = true;
+                    resizeCorner = corner;
+                    resizeStart = new LidResize.Box(image.x(), image.y(), image.width(), image.height());
+                }
+            }
             dragOffX = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]) - element.x();
             dragOffY = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]) - element.y();
             syncTextBox(element);
@@ -172,7 +199,7 @@ public final class LidEditor {
         return true;
     }
 
-    public boolean drag(ChipLayout layout, int x, int y, int canvas, double mouseX, double mouseY) {
+    public boolean drag(ChipLayout layout, int x, int y, int canvas, double mouseX, double mouseY, boolean shift) {
         if (!lidTab || !dragging || selected < 0 || selected >= layout.markings().elements().size()) {
             return lidTab;
         }
@@ -180,8 +207,11 @@ public final class LidEditor {
         LidMarkings.Element element = layout.markings().elements().get(selected);
         int ux = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]);
         int uy = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]);
-        if (resizing && element instanceof LidMarkings.Image image) {
-            layout.setMarkings(layout.markings().replace(selected, image.resized(Math.max(40, ux - image.x()), Math.max(40, uy - image.y()))));
+        if (resizing && element instanceof LidMarkings.Image image && resizeStart != null) {
+            LidResize.Box box = LidResize.apply(resizeStart, resizeCorner, ux, uy, shift);
+            layout.setMarkings(layout.markings().replace(selected, new LidMarkings.Image(
+                    box.x(), box.y(), box.width(), box.height(), image.imageId(), image.tint(), image.png()
+            )));
         } else {
             layout.setMarkings(layout.markings().replace(selected, element.moved(ux - dragOffX, uy - dragOffY)));
         }
@@ -416,12 +446,40 @@ public final class LidEditor {
         return -1;
     }
 
-    private static boolean nearCorner(LidMarkings.Image image, int[] lid, double mouseX, double mouseY) {
+    private static void drawHandles(GuiGraphics graphics, LidMarkings.Image image, int[] lid, int mouseX, int mouseY) {
+        int[][] corners = handleCenters(image, lid);
+        int hover = handleAt(image, lid, mouseX, mouseY);
+        for (int i = 0; i < corners.length; i++) {
+            int cx = corners[i][0];
+            int cy = corners[i][1];
+            int half = HANDLE / 2;
+            int fill = i == hover ? 0xFFFFE08A : 0xFFF4F0E4;
+            graphics.fill(cx - half, cy - half, cx - half + HANDLE, cy - half + HANDLE, 0xFF1A1A1A);
+            graphics.fill(cx - half + 1, cy - half + 1, cx - half + HANDLE - 1, cy - half + HANDLE - 1, fill);
+        }
+    }
+
+    private static int handleAt(LidMarkings.Image image, int[] lid, double mouseX, double mouseY) {
+        int[][] corners = handleCenters(image, lid);
+        int half = HANDLE / 2;
+        for (int i = 0; i < corners.length; i++) {
+            int cx = corners[i][0];
+            int cy = corners[i][1];
+            if (mouseX >= cx - half && mouseX < cx - half + HANDLE && mouseY >= cy - half && mouseY < cy - half + HANDLE) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int[][] handleCenters(LidMarkings.Image image, int[] lid) {
         int width = lid[2] - lid[0];
         int height = lid[3] - lid[1];
+        int x0 = LidPainter.toScreen(image.x(), lid[0], width);
+        int y0 = LidPainter.toScreen(image.y(), lid[1], height);
         int x1 = LidPainter.toScreen(image.x() + image.width(), lid[0], width);
         int y1 = LidPainter.toScreen(image.y() + image.height(), lid[1], height);
-        return Math.abs(mouseX - x1) <= 4 && Math.abs(mouseY - y1) <= 4;
+        return new int[][] {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}};
     }
 
     private static void outline(GuiGraphics graphics, Font font, LidMarkings.Element element, int[] lid) {

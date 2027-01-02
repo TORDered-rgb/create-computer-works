@@ -565,7 +565,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             return true;
         }
         if (dipOpen && lidEditor.lidTab()) {
-            lidEditor.drag(layout, leftPos + IcDraftingTableMenu.CANVAS_X, topPos + IcDraftingTableMenu.CANVAS_Y, metrics.canvas(), mouseX, mouseY);
+            lidEditor.drag(layout, leftPos + IcDraftingTableMenu.CANVAS_X, topPos + IcDraftingTableMenu.CANVAS_Y, metrics.canvas(), mouseX, mouseY, hasShiftDown());
             return true;
         }
         if (!painting || testMode || overlayOpen()) {
