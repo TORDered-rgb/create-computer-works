@@ -565,6 +565,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             return true;
         }
         if (dipOpen && lidEditor.lidTab()) {
+            // hasShiftDown reads the current GLFW key state, so Shift pressed during the drag counts.
             lidEditor.drag(layout, leftPos + IcDraftingTableMenu.CANVAS_X, topPos + IcDraftingTableMenu.CANVAS_Y, metrics.canvas(), mouseX, mouseY, hasShiftDown());
             return true;
         }

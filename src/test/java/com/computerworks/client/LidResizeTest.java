@@ -31,4 +31,20 @@ class LidResizeTest {
         assertEquals(2.0, resized.width() / (double) resized.height(), 0.05);
         assertTrue(resized.width() > start.width());
     }
+
+    @Test
+    void sideHandleMovesOnlyThatEdgeUnlessShiftCentersTheOtherAxis() {
+        LidResize.Box start = new LidResize.Box(100, 100, 200, 100);
+        LidResize.Box east = LidResize.apply(start, LidResize.E, 360, 40, false);
+        assertEquals(100, east.x());
+        assertEquals(100, east.y());
+        assertEquals(260, east.width());
+        assertEquals(100, east.height());
+
+        LidResize.Box shifted = LidResize.apply(start, LidResize.E, 360, 40, true);
+        assertEquals(100, shifted.x());
+        assertEquals(260, shifted.width());
+        assertEquals(130, shifted.height());
+        assertEquals(100 + 50 - 65, shifted.y());
+    }
 }

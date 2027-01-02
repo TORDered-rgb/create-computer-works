@@ -40,7 +40,7 @@ public final class LidEditor {
     private LidResize.Box resizeStart;
     private int dragOffX;
     private int dragOffY;
-    private static final int HANDLE = 5;
+    private static final int HANDLE = 4;
     private boolean unfocus;
     private EditBox textBox;
     private Font font;
@@ -208,7 +208,9 @@ public final class LidEditor {
         int ux = LidPainter.toUnit((int) mouseX, lid[0], lid[2] - lid[0]);
         int uy = LidPainter.toUnit((int) mouseY, lid[1], lid[3] - lid[1]);
         if (resizing && element instanceof LidMarkings.Image image && resizeStart != null) {
-            LidResize.Box box = LidResize.apply(resizeStart, resizeCorner, ux, uy, shift);
+            // Poll the live Shift key on every drag sample, including a Shift press that starts mid-drag.
+            boolean proportional = shift || net.minecraft.client.gui.screens.Screen.hasShiftDown();
+            LidResize.Box box = LidResize.apply(resizeStart, resizeCorner, ux, uy, proportional);
             layout.setMarkings(layout.markings().replace(selected, new LidMarkings.Image(
                     box.x(), box.y(), box.width(), box.height(), image.imageId(), image.tint(), image.png()
             )));
@@ -310,8 +312,11 @@ public final class LidEditor {
                     : sprite.id();
             graphics.drawString(font, font.plainSubstrByWidth("< " + title + " >", Math.max(20, canvas - 116)), x + 110, colorY + 1, 0xFFE7E0D0, false);
         }
-        String hint = Component.translatable("screen.computerworks.lid.hint").getString();
-        graphics.drawString(font, font.plainSubstrByWidth(hint, canvas - 12), x + 6, y + canvas - 12, 0xFFC8BBA4, false);
+        java.util.List<net.minecraft.util.FormattedCharSequence> hint = font.split(Component.translatable("screen.computerworks.lid.hint"), canvas - 12);
+        int hintY = y + canvas - 12 - Math.max(0, Math.min(2, hint.size()) - 1) * 10;
+        for (int i = 0; i < hint.size() && i < 2; i++) {
+            graphics.drawString(font, hint.get(i), x + 6, hintY + i * 10, 0xFFC8BBA4, false);
+        }
     }
 
     private boolean clickControls(ChipLayout layout, int x, int y, int canvas, double mouseX, double mouseY, Runnable changed) {
@@ -453,9 +458,9 @@ public final class LidEditor {
             int cx = corners[i][0];
             int cy = corners[i][1];
             int half = HANDLE / 2;
-            int fill = i == hover ? 0xFFFFE08A : 0xFFF4F0E4;
-            graphics.fill(cx - half, cy - half, cx - half + HANDLE, cy - half + HANDLE, 0xFF1A1A1A);
-            graphics.fill(cx - half + 1, cy - half + 1, cx - half + HANDLE - 1, cy - half + HANDLE - 1, fill);
+            int fill = i == hover ? 0xFFFFFFFF : 0xFFFFC400;
+            graphics.fill(cx - half - 1, cy - half - 1, cx - half + HANDLE + 1, cy - half + HANDLE + 1, 0xFF1A1208);
+            graphics.fill(cx - half, cy - half, cx - half + HANDLE, cy - half + HANDLE, fill);
         }
     }
 
@@ -465,7 +470,7 @@ public final class LidEditor {
         for (int i = 0; i < corners.length; i++) {
             int cx = corners[i][0];
             int cy = corners[i][1];
-            if (mouseX >= cx - half && mouseX < cx - half + HANDLE && mouseY >= cy - half && mouseY < cy - half + HANDLE) {
+            if (mouseX >= cx - half - 1 && mouseX < cx - half + HANDLE + 1 && mouseY >= cy - half - 1 && mouseY < cy - half + HANDLE + 1) {
                 return i;
             }
         }
@@ -479,7 +484,9 @@ public final class LidEditor {
         int y0 = LidPainter.toScreen(image.y(), lid[1], height);
         int x1 = LidPainter.toScreen(image.x() + image.width(), lid[0], width);
         int y1 = LidPainter.toScreen(image.y() + image.height(), lid[1], height);
-        return new int[][] {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}};
+        int mx = (x0 + x1) / 2;
+        int my = (y0 + y1) / 2;
+        return new int[][] {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}, {mx, y0}, {x1, my}, {mx, y1}, {x0, my}};
     }
 
     private static void outline(GuiGraphics graphics, Font font, LidMarkings.Element element, int[] lid) {
