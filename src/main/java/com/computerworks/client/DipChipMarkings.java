@@ -49,6 +49,9 @@ public final class DipChipMarkings {
         float bottom = LidAspect.bodyMaxZ(pins) / 16f;
         float y = 2.14f / 16f;
         ResourceLocation texture = LidAtlas.texture(markings, pins);
+        if (texture == null) {
+            return;
+        }
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(texture));
         var matrix = pose.last().pose();
         vertex(consumer, matrix, left, y, top, 0f, 0f, light);

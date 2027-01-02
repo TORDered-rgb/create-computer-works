@@ -67,7 +67,7 @@ class AlphaResourcesTest {
         if (!Files.isRegularFile(properties)) {
             properties = Path.of("gradle.properties");
         }
-        assertEquals("0.2.0-alpha-dev11", Files.readAllLines(properties).stream()
+        assertEquals("0.2.0-alpha-dev12", Files.readAllLines(properties).stream()
                 .filter(line -> line.startsWith("mod_version="))
                 .findFirst()
                 .orElse("")
