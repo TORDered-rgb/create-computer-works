@@ -57,7 +57,12 @@ public class ChipBlueprintItem extends Item {
             player.displayClientMessage(Component.translatable("message.computerworks.compile_invalid"), true);
             return;
         }
-        ChipCompiler.Result result = ChipCompiler.compile(data.name(), data.layout());
+        ChipLayout layout = data.layout();
+        layout.setMarkings(com.computerworks.blueprint.LidImages.embed(
+                layout.markings(),
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get()
+        ));
+        ChipCompiler.Result result = ChipCompiler.compile(data.name(), layout);
         if (!result.ok()) {
             stack.remove(ModDataComponents.COMPILED_CHIP.get());
             player.displayClientMessage(Component.translatable(result.errorKey()), true);

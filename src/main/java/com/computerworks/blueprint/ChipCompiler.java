@@ -77,7 +77,8 @@ public final class ChipCompiler {
                 pinPackage,
                 switching,
                 sequential,
-                packagePins
+                packagePins,
+                layout.markings()
         );
         return Result.ok(chip);
     }

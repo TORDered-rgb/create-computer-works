@@ -8,7 +8,8 @@
     "IncompleteCircuitItemMixin"
   ],
   "client": [
-    "CircuitDesignTableEditScreenMixin"
+    "CircuitDesignTableEditScreenMixin",
+    "CircuitBoardMarkingsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

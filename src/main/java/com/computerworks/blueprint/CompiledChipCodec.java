@@ -41,6 +41,10 @@ public final class CompiledChipCodec {
             out.writeFloat(chip.switchingAmps());
             out.writeBoolean(chip.sequential());
             out.writeShort(chip.packagePins());
+            byte[] markings = chip.markings().toBytes();
+            if (markings.length > 0) {
+                out.write(markings);
+            }
             out.flush();
             return raw.toByteArray();
         } catch (IOException exception) {
@@ -89,12 +93,13 @@ public final class CompiledChipCodec {
             if (in.available() >= 2) {
                 packagePins = in.readUnsignedShort();
             }
-            if (in.read() != -1) {
-                throw new IllegalArgumentException("trailing compiled chip bytes");
+            LidMarkings markings = LidMarkings.empty();
+            if (in.available() > 0) {
+                markings = LidMarkings.fromBytes(in.readAllBytes());
             }
             return new CompiledChip(
                     name, topology, netCount, type, terminalA, terminalB, gateNet,
-                    pinIndex, pinNet, pinType, pinPackage, switching, sequential, packagePins
+                    pinIndex, pinNet, pinType, pinPackage, switching, sequential, packagePins, markings
             );
         } catch (IOException exception) {
             throw new IllegalArgumentException("truncated compiled chip", exception);

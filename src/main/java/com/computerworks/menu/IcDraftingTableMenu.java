@@ -145,7 +145,12 @@ public class IcDraftingTableMenu extends AbstractContainerMenu {
         if (data == null) {
             return new CompileOutcome(false, "message.computerworks.compile_invalid", 0);
         }
-        ChipCompiler.Result result = ChipCompiler.compile(data.name(), data.layout());
+        ChipLayout layout = data.layout();
+        layout.setMarkings(com.computerworks.blueprint.LidImages.embed(
+                layout.markings(),
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get()
+        ));
+        ChipCompiler.Result result = ChipCompiler.compile(data.name(), layout);
         ItemStack updated = stack.copy();
         if (!result.ok()) {
             updated.remove(ModDataComponents.COMPILED_CHIP.get());

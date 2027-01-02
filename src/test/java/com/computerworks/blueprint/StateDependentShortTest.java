@@ -33,7 +33,7 @@ class StateDependentShortTest {
         LogicState conflicted = output(chip, runtime);
         assertEquals(LogicState.X, conflicted);
 
-        // DipChipComponent.simulate closes the high switch only for ONE and the low switch only for ZERO.
+        // The compiled net stays X. DipChipComponent closes both output drivers for that state.
         assertFalse(conflicted == LogicState.ONE);
         assertFalse(conflicted == LogicState.ZERO);
 

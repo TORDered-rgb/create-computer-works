@@ -42,6 +42,7 @@ public class ComputerWorks {
         modBus.addListener(this::registerCapabilities);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(this::onBreadboardBreak);
+        com.computerworks.blueprint.LidImages.ensureFolder(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
         if (ModList.get().isLoaded("powergrid")) {
             try {
                 Class.forName("com.computerworks.powergrid.PowerGridIntegration")

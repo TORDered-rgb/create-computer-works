@@ -43,7 +43,25 @@ public final class ComputerWorksClient {
     }
 
     @SubscribeEvent
+    public static void registerItemExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        var extensions = new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return DipChipItemRenderer.instance();
+            }
+        };
+        event.registerItem(extensions, ModItems.DIP_CHIP.get());
+        for (int pins = 2; pins <= 26; pins += 2) {
+            event.registerItem(extensions, ModItems.dipChip(pins));
+        }
+    }
+
+    @SubscribeEvent
     public static void registerDecorations(RegisterItemDecorationsEvent event) {
         event.register(ModItems.CHIP_BLUEPRINT.get(), new BlueprintDecorator());
+        event.register(ModItems.DIP_CHIP.get(), new DipChipDecorator());
+        for (int pins = 2; pins <= 26; pins += 2) {
+            event.register(ModItems.dipChip(pins), new DipChipDecorator());
+        }
     }
 }

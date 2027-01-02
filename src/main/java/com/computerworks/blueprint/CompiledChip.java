@@ -23,6 +23,7 @@ public final class CompiledChip {
     private final float switchingAmps;
     private final boolean sequential;
     private final int packagePins;
+    private final LidMarkings markings;
 
     CompiledChip(
             String name,
@@ -40,6 +41,30 @@ public final class CompiledChip {
             boolean sequential,
             int packagePins
     ) {
+        this(
+                name, topology, netCount, transistorType, terminalA, terminalB, gateNet,
+                pinIndex, pinNet, pinType, pinPackage, switchingAmps, sequential, packagePins,
+                LidMarkings.empty()
+        );
+    }
+
+    CompiledChip(
+            String name,
+            byte[] topology,
+            int netCount,
+            byte[] transistorType,
+            int[] terminalA,
+            int[] terminalB,
+            int[] gateNet,
+            int[] pinIndex,
+            int[] pinNet,
+            byte[] pinType,
+            int[] pinPackage,
+            float switchingAmps,
+            boolean sequential,
+            int packagePins,
+            LidMarkings markings
+    ) {
         this.name = name == null ? "" : name;
         this.topology = topology.clone();
         this.netCount = netCount;
@@ -54,6 +79,11 @@ public final class CompiledChip {
         this.switchingAmps = switchingAmps;
         this.sequential = sequential;
         this.packagePins = DipPackage.validSize(packagePins) ? packagePins : DipPackage.PINS;
+        this.markings = markings == null ? LidMarkings.empty() : markings;
+    }
+
+    public LidMarkings markings() {
+        return markings;
     }
 
     public String name() {
@@ -302,6 +332,30 @@ public final class CompiledChip {
                 return LogicState.Z;
             }
             return netState[net];
+        }
+
+        /**
+         * Conflicted nets that are not already visible on an output pin.
+         * Output conflicts heat through the package drivers; these are the rest.
+         */
+        public int internalConflictCount() {
+            boolean[] outputNet = new boolean[Math.max(netState.length, 1)];
+            for (int slot = 0; slot < chip.pinCount(); slot++) {
+                if (PinType.byId(chip.pinType[slot] & 0xFF) != PinType.OUTPUT) {
+                    continue;
+                }
+                int net = chip.pinNet[slot];
+                if (net >= 0 && net < outputNet.length) {
+                    outputNet[net] = true;
+                }
+            }
+            int count = 0;
+            for (int net = 0; net < netState.length; net++) {
+                if (netState[net] == LogicState.X && !outputNet[net]) {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private LogicState[] evaluatePass() {

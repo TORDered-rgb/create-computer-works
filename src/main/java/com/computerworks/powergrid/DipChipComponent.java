@@ -176,8 +176,28 @@ public final class DipChipComponent extends Component implements IComponentGoggl
         float ohms = ChipSupply.NOMINAL_VOLTS / amps;
         ElectricWire switching = builder.connect(ohms, vcc, gnd);
         placed.add(switching);
-        thermals.builder().setThermalMass(0.05f).setMaxPower(0.5f, 125f).addHeatSource(switching);
+        // Idle internal-conflict path. Resistance drops to a shoot-through value while an
+        // internal net is X and that conflict is not already on an output driver.
+        ElectricWire internal = builder.connect(1_000_000_000f, vcc, gnd);
+        placed.add(internal);
+        runtime.internalConflict = internal;
+        ThermalBuilder thermal = thermals.builder()
+                .setThermalMass(0.05f)
+                .setMaxPower(0.5f, 125f)
+                .setOverheatTemperature(OVERHEAT_CELSIUS);
+        thermal.addHeatSource(switching);
+        thermal.addHeatSource(internal);
+        for (int i = 0; i < runtime.high.size(); i++) {
+            thermal.addHeatSource(runtime.high.get(i));
+            thermal.addHeatSource(runtime.low.get(i));
+        }
     }
+
+    /** Smoke starts 50 °C below this, matching Power Grid's client smoke window. */
+    public static final float OVERHEAT_CELSIUS = 125f;
+    public static final float SMOKE_CELSIUS = OVERHEAT_CELSIUS - 50f;
+    /** Two closed 47 ohm drivers in series across the rails. */
+    public static final float SHOOT_THROUGH_OHMS = ChipSupply.OUTPUT_OHMS * 2f;
 
     @Override
     public boolean tick(PlacedComponent placed) {
@@ -192,7 +212,7 @@ public final class DipChipComponent extends Component implements IComponentGoggl
     }
 
     private static void simulate(PlacedComponent placed, Runtime runtime) {
-        if (burnt(placed)) {
+        if (burnt(placed) || placed.destroyed) {
             release(runtime);
             return;
         }
@@ -222,9 +242,21 @@ public final class DipChipComponent extends Component implements IComponentGoggl
         for (int i = 0; i < runtime.outputSlot.size(); i++) {
             int slot = runtime.outputSlot.get(i);
             LogicState state = powered ? runtime.logic.packageState(runtime.chip.packagePin(slot)) : LogicState.Z;
-            drive(runtime.high.get(i), state == LogicState.ONE);
-            drive(runtime.low.get(i), state == LogicState.ZERO);
+            // X closes both drivers. The solver then sees about Vrail^2/94 W of shoot-through.
+            boolean conflict = state == LogicState.X;
+            drive(runtime.high.get(i), state == LogicState.ONE || conflict);
+            drive(runtime.low.get(i), state == LogicState.ZERO || conflict);
         }
+        driveInternalConflict(runtime, powered);
+    }
+
+    private static void driveInternalConflict(Runtime runtime, boolean powered) {
+        if (runtime.internalConflict == null) {
+            return;
+        }
+        int conflicts = powered && runtime.logic != null ? runtime.logic.internalConflictCount() : 0;
+        float ohms = conflicts <= 0 ? 1_000_000_000f : SHOOT_THROUGH_OHMS / conflicts;
+        runtime.internalConflict.setResistance(ohms);
     }
 
     private static boolean burnt(PlacedComponent placed) {
@@ -269,6 +301,9 @@ public final class DipChipComponent extends Component implements IComponentGoggl
             drive(runtime.high.get(i), false);
             drive(runtime.low.get(i), false);
         }
+        if (runtime.internalConflict != null) {
+            runtime.internalConflict.setResistance(1_000_000_000f);
+        }
     }
 
     private static void driveInputs(Runtime runtime, float gnd, float vcc) {
@@ -294,7 +329,7 @@ public final class DipChipComponent extends Component implements IComponentGoggl
             tooltip.add(net.minecraft.network.chat.Component.translatable("goggle.computerworks.dip.unprogrammed"));
             return true;
         }
-        if (burnt(placed)) {
+        if (burnt(placed) || placed.destroyed) {
             tooltip.add(net.minecraft.network.chat.Component.translatable("goggle.computerworks.dip.burnt"));
             return true;
         }
@@ -346,7 +381,7 @@ public final class DipChipComponent extends Component implements IComponentGoggl
                         name,
                         ChipText.volts(volts - gnd),
                         ChipText.state(state),
-                        high ? "H" : low ? "L" : "-"
+                        high && low ? "X" : high ? "H" : low ? "L" : "-"
                 ));
             }
         }
@@ -380,5 +415,6 @@ public final class DipChipComponent extends Component implements IComponentGoggl
         final java.util.List<SwitchedWire> low = new java.util.ArrayList<>();
         final java.util.List<Integer> outputSlot = new java.util.ArrayList<>();
         final java.util.List<FloatingNode> pins = new java.util.ArrayList<>();
+        ElectricWire internalConflict;
     }
 }

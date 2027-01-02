@@ -105,6 +105,8 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     private EditBox templateNameBox;
     private EditBox templateDescBox;
     private EditBox pinNameBox;
+    private EditBox lidTextBox;
+    private final LidEditor lidEditor = new LidEditor();
     private Button rotationButton;
     private Button diffusionToggle;
     private Button gateToggle;
@@ -293,6 +295,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             if (dipOpen) {
                 dipSelectedPin = 0;
                 repairDipMap();
+                lidEditor.setLidTab(false);
+            } else {
+                lidEditor.setLidTab(false);
             }
         });
         compileButton = addButton(
@@ -321,6 +326,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         pinNameBox = field(leftPos + 40, topPos + 70, 140, "screen.computerworks.pin_label", BlueprintText.PIN_NAME_LIMIT);
         pinNameBox.visible = false;
         addRenderableWidget(pinNameBox);
+        lidTextBox = field(leftPos + IcDraftingTableMenu.CANVAS_X + 6, topPos + IcDraftingTableMenu.CANVAS_Y + metrics.canvas() - 36, 100, "screen.computerworks.lid.text", 32);
+        lidTextBox.visible = false;
+        addRenderableWidget(lidTextBox);
+        lidEditor.attach(lidTextBox);
         restoreOverlayFields();
 
         refreshTools();
@@ -394,7 +403,12 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         } else if (truthOpen) {
             drawTruth(graphics);
         } else if (dipOpen) {
-            drawDip(graphics);
+            if (lidEditor.lidTab()) {
+                drawLid(graphics, mouseX, mouseY);
+            } else {
+                drawDip(graphics);
+                lidEditor.draw(graphics, font, layout, leftPos + IcDraftingTableMenu.CANVAS_X, topPos + IcDraftingTableMenu.CANVAS_Y, metrics.canvas(), mouseX, mouseY);
+            }
         }
         renderOverlayFields(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
@@ -550,6 +564,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
             panY = mouseY;
             return true;
         }
+        if (dipOpen && lidEditor.lidTab()) {
+            lidEditor.drag(layout, leftPos + IcDraftingTableMenu.CANVAS_X, topPos + IcDraftingTableMenu.CANVAS_Y, metrics.canvas(), mouseX, mouseY);
+            return true;
+        }
         if (!painting || testMode || overlayOpen()) {
             return painting || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
@@ -592,6 +610,10 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (panning && button == 2) {
             panning = false;
+            return true;
+        }
+        if (dipOpen && lidEditor.lidTab()) {
+            lidEditor.release(layout, this::publishLid);
             return true;
         }
         if (painting) {
@@ -682,6 +704,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         }
         if (hasControlDown() && keyCode == GLFW.GLFW_KEY_V) {
             beginPaste();
+            return true;
+        }
+        if (dipOpen && lidEditor.key(layout, keyCode, this::publishLid)) {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_DELETE) {
@@ -1127,6 +1152,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         if (pinNameBox != null) {
             pinNameBox.visible = false;
         }
+        if (lidTextBox != null) {
+            lidTextBox.visible = false;
+        }
     }
 
     private EditBox focusedBox() {
@@ -1144,6 +1172,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         }
         if (pinNameBox != null && pinNameBox.visible && pinNameBox.isFocused()) {
             return pinNameBox;
+        }
+        if (lidTextBox != null && lidTextBox.visible && lidTextBox.isFocused()) {
+            return lidTextBox;
         }
         return null;
     }
@@ -1997,12 +2028,30 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         };
     }
 
+    private void drawLid(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = leftPos + IcDraftingTableMenu.CANVAS_X;
+        int y = topPos + IcDraftingTableMenu.CANVAS_Y;
+        graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
+        lidEditor.draw(graphics, font, layout, x, y, metrics.canvas(), mouseX, mouseY);
+        if (lidTextBox != null) {
+            lidTextBox.visible = true;
+        }
+    }
+
+    private void publishLid() {
+        if (lidTextBox != null && lidTextBox.isFocused()) {
+            lidEditor.applyText(layout, () -> {
+            });
+        }
+        publish();
+    }
+
     private void drawDip(GuiGraphics graphics) {
         int x = leftPos + IcDraftingTableMenu.CANVAS_X;
         int y = topPos + IcDraftingTableMenu.CANVAS_Y;
         graphics.fill(x, y, x + metrics.canvas(), y + metrics.canvas(), 0xF2141C22);
         int pins = DipPackage.resolvedSize(layout);
-        graphics.drawString(font, Component.translatable("screen.computerworks.dip_title", pins, DipPackage.vccPin(pins), DipPackage.gndPin(pins)), x + 6, y + 6, 0xFFE7E0D0, false);
+        graphics.drawString(font, Component.translatable("screen.computerworks.dip_title", pins, DipPackage.vccPin(pins), DipPackage.gndPin(pins)), x + 88, y + 6, 0xFFE7E0D0, false);
         graphics.drawString(font, "−", x + 6, y + 18, 0xFF9AD7FF, false);
         graphics.drawString(font, Component.translatable("screen.computerworks.dip_size", pins), x + 18, y + 18, 0xFFE7E0D0, false);
         graphics.drawString(font, "+", x + 62, y + 18, 0xFF9AD7FF, false);
@@ -2126,6 +2175,9 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         if (mouseX < x || mouseY < y || mouseX > x + metrics.canvas() || mouseY > y + metrics.canvas()) {
             return false;
         }
+        if (lidEditor.click(layout, x, y, metrics.canvas(), mouseX, mouseY, this::publishLid)) {
+            return true;
+        }
         if (!editable) {
             return true;
         }
@@ -2237,6 +2289,7 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         truthOpen = false;
         dipOpen = false;
         dipSelectedPin = 0;
+        lidEditor.setLidTab(false);
         helpScroll = 0;
         pinDialog = false;
         shrinkConfirm = false;
@@ -2269,10 +2322,13 @@ public class IcDraftingTableScreen extends AbstractContainerScreen<IcDraftingTab
         if (pinNameBox != null && pinNameBox.visible) {
             pinNameBox.render(graphics, mouseX, mouseY, partialTick);
         }
+        if (lidTextBox != null && lidTextBox.visible) {
+            lidTextBox.render(graphics, mouseX, mouseY, partialTick);
+        }
     }
 
     private boolean clickOverlayField(double mouseX, double mouseY, int button) {
-        EditBox[] boxes = {templateNameBox, templateDescBox, pinNameBox};
+        EditBox[] boxes = {templateNameBox, templateDescBox, pinNameBox, lidTextBox};
         for (EditBox box : boxes) {
             if (box == null || !box.visible) {
                 continue;

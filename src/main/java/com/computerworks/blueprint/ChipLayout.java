@@ -26,6 +26,7 @@ public final class ChipLayout {
     public static final int MAX_METAL_LAYERS = 8;
     static final int MAGIC_V6 = 0x43574C36;
     static final int MAGIC_V7 = 0x43574C37;
+    static final int MAGIC_V8 = 0x43574C38;
     static final int MAGIC_V1 = 0x43574C31;
     static final int MAGIC_V2 = 0x43574C32;
     static final int MAGIC_V3 = 0x43574C33;
@@ -63,6 +64,7 @@ public final class ChipLayout {
     private DipPinMap dipPinMap = DipPinMap.empty();
     /** 0 means the smallest package that fits. */
     private int packagePins;
+    private LidMarkings markings = LidMarkings.empty();
 
     public ChipLayout() {
         this(SIZE);
@@ -163,6 +165,7 @@ public final class ChipLayout {
         copy.truthTable = truthTable.copy();
         copy.dipPinMap = dipPinMap;
         copy.packagePins = packagePins;
+        copy.markings = markings;
         return copy;
     }
 
@@ -250,6 +253,7 @@ public final class ChipLayout {
         next.truthTable = truthTable.copy();
         next.dipPinMap = dipPinMap;
         next.packagePins = packagePins;
+        next.markings = markings;
         int limit = Math.min(size, newSize);
         for (int y = 0; y < limit; y++) {
             for (int x = 0; x < limit; x++) {
@@ -708,6 +712,14 @@ public final class ChipLayout {
         this.packagePins = packagePins;
     }
 
+    public LidMarkings markings() {
+        return markings;
+    }
+
+    public void setMarkings(LidMarkings markings) {
+        this.markings = markings == null ? LidMarkings.empty() : markings;
+    }
+
     public boolean isEmpty(int x, int y) {
         int i = index(x, y);
         if (diffusion[i] != 0 || flags[i] != 0 || polyEdges[i] != 0 || viaMask[i] != 0 || pins[i] != null || markers[i] != null) {
@@ -750,6 +762,7 @@ public final class ChipLayout {
         truthTable = TruthTable.empty();
         dipPinMap = DipPinMap.empty();
         packagePins = 0;
+        markings = LidMarkings.empty();
     }
 
     public byte[] toBytes() {
@@ -762,7 +775,7 @@ public final class ChipLayout {
             byte[] packed = deflate(plain);
             ByteArrayOutputStream raw = new ByteArrayOutputStream(packed.length + 16);
             DataOutputStream header = new DataOutputStream(raw);
-            header.writeInt(markers().isEmpty() ? MAGIC_V6 : MAGIC_V7);
+            header.writeInt(markings.isEmpty() ? (markers().isEmpty() ? MAGIC_V6 : MAGIC_V7) : MAGIC_V8);
             header.writeByte(size);
             header.writeByte(metalLayers);
             header.writeInt(plain.length);
@@ -799,13 +812,18 @@ public final class ChipLayout {
         writeDipMap(out, dipPinMap);
         out.writeByte(packagePins);
         List<PinMarker> markerList = markers();
-        if (!markerList.isEmpty()) {
+        if (!markerList.isEmpty() || !markings.isEmpty()) {
             out.writeShort(markerList.size());
             for (PinMarker marker : markerList) {
                 out.writeByte(marker.x());
                 out.writeByte(marker.y());
                 out.writeUTF(marker.name());
             }
+        }
+        if (!markings.isEmpty()) {
+            byte[] blob = markings.toBytes();
+            out.writeInt(blob.length);
+            out.write(blob);
         }
     }
 
@@ -814,6 +832,9 @@ public final class ChipLayout {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
             int magic = in.readInt();
+            if (magic == MAGIC_V8) {
+                return readV8(in);
+            }
             if (magic == MAGIC_V7) {
                 return readV7(in);
             }
@@ -856,7 +877,8 @@ public final class ChipLayout {
             return true;
         }
         if (!(obj instanceof ChipLayout other) || size != other.size || metalLayers != other.metalLayers || !truthTable.equals(other.truthTable)
-                || !dipPinMap.equals(other.dipPinMap) || packagePins != other.packagePins) {
+                || !dipPinMap.equals(other.dipPinMap) || packagePins != other.packagePins
+                || !markings.equals(other.markings)) {
             return false;
         }
         if (!Arrays.equals(diffusion, other.diffusion) || !Arrays.equals(flags, other.flags)
@@ -881,18 +903,23 @@ public final class ChipLayout {
         result = 31 * result + truthTable.hashCode();
         result = 31 * result + dipPinMap.hashCode();
         result = 31 * result + packagePins;
+        result = 31 * result + markings.hashCode();
         return result;
     }
 
+    private static ChipLayout readV8(DataInputStream in) throws IOException {
+        return readCompressed(in, true, true);
+    }
+
     private static ChipLayout readV7(DataInputStream in) throws IOException {
-        return readCompressed(in, true);
+        return readCompressed(in, true, false);
     }
 
     private static ChipLayout readV6(DataInputStream in) throws IOException {
-        return readCompressed(in, false);
+        return readCompressed(in, false, false);
     }
 
-    private static ChipLayout readCompressed(DataInputStream in, boolean markers) throws IOException {
+    private static ChipLayout readCompressed(DataInputStream in, boolean markers, boolean lid) throws IOException {
         int size = in.readUnsignedByte();
         int layers = in.readUnsignedByte();
         int plainLength = in.readInt();
@@ -918,6 +945,13 @@ public final class ChipLayout {
         layout.packagePins = body.readUnsignedByte();
         if (markers) {
             readMarkers(body, layout);
+        }
+        if (lid) {
+            int length = body.readInt();
+            if (length < 0 || length > 1_000_000) {
+                throw new IllegalArgumentException("bad lid markings");
+            }
+            layout.markings = LidMarkings.fromBytes(body.readNBytes(length));
         }
         if (body.read() != -1) {
             throw new IllegalArgumentException("trailing blueprint bytes");
