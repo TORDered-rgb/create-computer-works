@@ -53,13 +53,14 @@ public final class DipChipMarkings {
         float right = LidAspect.BODY_MAX_X / 16f;
         float top = LidAspect.BODY_MIN / 16f;
         float bottom = LidAspect.bodyMaxZ(pins) / 16f;
-        float y = (2.12f) / 16f;
+        float imageY = 2.12f / 16f;
+        float textY = 2.18f / 16f;
         Font font = Minecraft.getInstance().font;
         for (LidMarkings.Element element : markings.elements()) {
             if (element instanceof LidMarkings.Image image) {
-                drawImage(pose, buffers, image, left, top, right, bottom, y);
+                drawImage(pose, buffers, image, left, top, right, bottom, imageY);
             } else if (element instanceof LidMarkings.Text text) {
-                drawText(pose, buffers, font, text, left, top, right, bottom, y, light);
+                drawText(pose, buffers, font, text, left, top, right, bottom, textY);
             }
         }
     }
@@ -73,14 +74,16 @@ public final class DipChipMarkings {
             float top,
             float right,
             float bottom,
-            float y,
-            int light
+            float y
     ) {
         if (text.text().isEmpty()) {
             return;
         }
         float x = left + (right - left) * text.x() / LidMarkings.SPACE;
         float z = top + (bottom - top) * text.y() / LidMarkings.SPACE;
+        if (x < left || x > right || z < top || z > bottom) {
+            return;
+        }
         MutableComponent label = net.minecraft.network.chat.Component.literal(text.text()).withStyle(Style.EMPTY
                 .withBold(text.bold())
                 .withItalic(text.italic())
@@ -88,10 +91,12 @@ public final class DipChipMarkings {
                 .withStrikethrough(text.strikethrough()));
         pose.pushPose();
         pose.translate(x, y, z);
-        pose.mulPose(Axis.XP.rotationDegrees(90f));
-        float scale = 0.0022f * text.size();
+        // +90 laid the glyphs face-down, so the lid hid them. -90 faces the text up.
+        pose.mulPose(Axis.XP.rotationDegrees(-90f));
+        float scale = 0.0078125f * text.size();
         pose.scale(scale, -scale, scale);
-        font.drawInBatch(label, 0, 0, text.color(), false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, light);
+        int fullBright = 0xF000F0;
+        font.drawInBatch(label, 0, 0, text.color(), false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, fullBright);
         pose.popPose();
     }
 

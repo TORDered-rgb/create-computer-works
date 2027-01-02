@@ -6,7 +6,7 @@
 
 Create: Computer Works is a Minecraft mod for drawing integrated circuits, compiling them into DIP chips, and using those chips on a Create: Power Grid circuit board.
 
-Version **0.2.0-alpha-dev9** is a public alpha. Features, recipes, and saved chip data may still change. This repository is the source tree. Download the packaged jar from [GitHub Releases](https://github.com/TORDered-rgb/create-computer-works/releases).
+Version **0.2.0-alpha-dev10** is a public alpha. Features, recipes, and saved chip data may still change. This repository is the source tree. Download the packaged jar from [GitHub Releases](https://github.com/TORDered-rgb/create-computer-works/releases).
 
 ## Screenshots
 
@@ -49,7 +49,7 @@ The drafting table and the compiler still load when either of those mods is abse
 - Compiled chips use a 100 µm node: 15 V nominal, working range 9–18 V. Reverse polarity burns the chip permanently.
 - With Power Grid, a finished DIP chip mounts on a circuit design table. Goggles show package, power, and pin state.
 - A sustained output conflict heats the chip through Power Grid's thermal model: it smokes, then burns. A one-tick switching glitch does not.
-- The DIP window has a Lid tab for text and images on the chip lid. Player PNGs go in `config/computerworks/images` and are stored in the compiled chip.
+- The DIP window has a Lid tab for text and images on the chip lid. Player PNGs go in `config/computerworks/images` and are stored in the compiled chip. Markings show on a chip placed in the world. Inventory icons stay the plain chip.
 - Blueprints and chips from 0.1.0 still load.
 
 ## Getting started
@@ -97,7 +97,7 @@ These keys apply while the drafting table is open and no text field is focused.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/computerworks-0.2.0-alpha-dev9.jar`.
+The mod jar is written to `build/libs/computerworks-0.2.0-alpha-dev10.jar`.
 
 ## Bug reports
 
